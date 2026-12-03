@@ -43,7 +43,7 @@ public static partial class DemoCatalogue
 
     public static string DistrictName(int territoryId) => EstateEvidence.DistrictName(territoryId) ?? "Unknown district";
 
-    public static IReadOnlyList<PropertyListing> Search(CatalogueFilter filter)
+    public static IReadOnlyList<PropertyListing> Search(CatalogueFilter filter, Func<PropertyListing, long>? displayedPrice = null)
     {
         // Treat address numbers as whole fields so "Plot 1" excludes plots 10 through 19.
         var query = (filter.Search ?? string.Empty).Replace(',', ' ');
@@ -58,10 +58,11 @@ public static partial class DemoCatalogue
             && (filter.Kinds is not { Count: > 0 } || filter.Kinds.Contains(listing.Kind))
             && (words.Length == 0 || MatchesWords(listing, words)));
 
+        displayedPrice ??= static listing => listing.PriceGil;
         return (filter.Sort switch
         {
-            ListingSort.PriceLowToHigh => matches.OrderBy(listing => listing.PriceGil),
-            ListingSort.PriceHighToLow => matches.OrderByDescending(listing => listing.PriceGil),
+            ListingSort.PriceLowToHigh => matches.OrderBy(displayedPrice),
+            ListingSort.PriceHighToLow => matches.OrderByDescending(displayedPrice),
             _ => matches,
         }).ToArray();
     }

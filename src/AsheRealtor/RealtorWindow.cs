@@ -12,7 +12,7 @@ internal sealed class RealtorWindow : Window
     private readonly Func<Task<EstateSnapshot>> read;
     private readonly Action<Configuration> save;
     private readonly IPluginLog log;
-    private readonly MarketBrowser buy;
+    private readonly Lazy<MarketBrowser> buy;
     private readonly MarketBrowser rent;
     private Configuration config;
     private AuctionPreview preview = new();
@@ -27,15 +27,16 @@ internal sealed class RealtorWindow : Window
     private string checkedAt = string.Empty;
 
     public RealtorWindow(Func<Task<EstateSnapshot>> read, Configuration config, Action<Configuration> save, IPluginLog log,
-        DistrictMap map, IReadOnlyList<string> worlds, Func<int, ImTextureID?>? districtPicture = null)
+        DistrictMap map, IReadOnlyList<string> worlds, Func<int, ImTextureID?>? districtPicture = null,
+        Func<string, ImTextureID?>? galleryTexture = null, Action<string, bool>? heading = null)
         : base("Ashe's Realtor###AsheRealtorMarket")
     {
         this.read = read;
         this.config = config;
         this.save = save;
         this.log = log;
-        buy = new MarketBrowser(ListingMode.Buy, map, worlds, districtPicture);
-        rent = new MarketBrowser(ListingMode.Rent, map, worlds, districtPicture);
+        buy = new(() => new MarketBrowser(ListingMode.Buy, map, worlds, districtPicture, galleryTexture, heading));
+        rent = new MarketBrowser(ListingMode.Rent, map, worlds, districtPicture, galleryTexture, heading);
         Size = new Vector2(1040, 690);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints
@@ -65,7 +66,7 @@ internal sealed class RealtorWindow : Window
             return;
         if (ImGui.BeginTabItem("Buy"))
         {
-            buy.Draw();
+            buy.Value.Draw();
             ImGui.EndTabItem();
         }
         if (ImGui.BeginTabItem("Rent"))

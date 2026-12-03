@@ -120,6 +120,18 @@ public sealed class CatalogueTests
     }
 
     [Fact]
+    public void PriceSortFollowsTheCurrentBidDisplayedOnTheCard()
+    {
+        var filter = new CatalogueFilter(ListingMode.Buy, "Cactuar", 339, Sort: ListingSort.PriceLowToHigh, Subdivision: false);
+        var cottage = DemoCatalogue.Search(filter)[0];
+        var priceAfterBid = DemoCatalogue.Search(filter).Max(row => row.PriceGil) + 1;
+        long CurrentPrice(PropertyListing row) => row.Id == cottage.Id ? priceAfterBid : row.PriceGil;
+
+        Assert.Equal(cottage, DemoCatalogue.Search(filter, CurrentPrice)[^1]);
+        Assert.Equal(cottage, DemoCatalogue.Search(filter with { Sort = ListingSort.PriceHighToLow }, CurrentPrice)[0]);
+    }
+
+    [Fact]
     public void PriceSortUsesNumericalGilRatherThanFormattedStrings()
     {
         var filter = new CatalogueFilter(ListingMode.Rent, DemoCatalogue.DefaultWorld);

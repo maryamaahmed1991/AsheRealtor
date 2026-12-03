@@ -80,7 +80,7 @@ public sealed class AuctionTests
         var now = Start.AddMinutes(3);
         var highest = NewAuction(300).PlaceBid(FirstBidder, 150, Start);
         var closed = highest.BuyNow(SecondBidder, now);
-        Assert.Equal(new AuctionBid(SecondBidder, 300, now), closed.SelectedBid);
+        Assert.Equal(new AuctionBid(SecondBidder, 300, now, IsBuyNow: true), closed.SelectedBid);
         Assert.Equal(now, closed.ClosedAt);
         Assert.False(closed.IsAcceptingBidsAt(now));
         Assert.Throws<InvalidOperationException>(() => closed.PlaceBid(FirstBidder, 200, now));

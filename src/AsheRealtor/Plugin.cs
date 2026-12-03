@@ -1,4 +1,7 @@
 using Dalamud.Game.Command;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.GameFonts;
+using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -15,6 +18,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IClientState client;
     private readonly WindowSystem windows = new("AsheRealtor");
     private readonly RealtorWindow window;
+    private readonly IFontHandle priceFont;
+    private readonly IFontHandle headingFont;
 
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IFramework framework,
         IClientState client, IPlayerState player, ICondition conditions, IPluginLog log,
@@ -29,10 +34,14 @@ public sealed class Plugin : IDalamudPlugin
             .Select(world => world.Name.ExtractText()).Concat(DemoCatalogue.Worlds)
             .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        var atlas = pluginInterface.UiBuilder.FontAtlas;
+        priceFont = atlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 30) { Bold = true });
+        headingFont = atlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 21) { Bold = true });
+        ImTextureID? GameTexture(string path) => textures.GetFromGame(path).GetWrapOrDefault()?.Handle;
         window = new RealtorWindow(() => framework.RunOnFrameworkThread(reader.Read), config,
             pluginInterface.SavePluginConfig, log, new DistrictMap(data, textures), worlds,
-            territoryId => LocalityPictures.TexturePath(territoryId) is { } path
-                ? textures.GetFromGame(path).GetWrapOrDefault()?.Handle : null);
+            territoryId => LocalityPictures.TexturePath(territoryId) is { } path ? GameTexture(path) : null,
+            GameTexture, DrawHeading);
         windows.AddWindow(window);
         commands.AddHandler(Command, new CommandInfo((_, _) => Open())
         {
@@ -45,6 +54,11 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     private void Open() => window.IsOpen = true;
+    private void DrawHeading(string text, bool price)
+    {
+        using var font = (price ? priceFont : headingFont).Push();
+        ImGui.TextWrapped(text);
+    }
     private void OnLogout(int type, int code) => window.InvalidateSession();
 
     public void Dispose()
@@ -55,5 +69,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenMainUi -= Open;
         commands.RemoveHandler(Command);
         windows.RemoveAllWindows();
+        headingFont.Dispose();
+        priceFont.Dispose();
     }
 }

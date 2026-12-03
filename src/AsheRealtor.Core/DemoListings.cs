@@ -5,9 +5,9 @@ public static partial class DemoCatalogue
     // Fictional offers on real world, ward and plot layouts. Featured order is editorial and stable.
     private static PropertyListing[] CreateListings() =>
     [
-        Buy("tideglass", "Tideglass Hall", "The fictional Tideglass FC is offering its master rank. Its hall has an open stage and a gallery above.",
+        Buy("tideglass", "Tideglass Hall", "Guests can watch a company concert from the open floor or head upstairs for a view of the stage. The furnished garden doubles as a gathering spot between shows. Downstairs, the company workshop runs four submersibles.",
             339, 8, 5, PropertyKind.Large, 68_000_000, 85_000_000),
-        Buy("pearl-diver", "Pearl Diver Cottage", "The Pearl Divers' FC cottage has a map table, a reading nook and room for a small crew.",
+        Buy("pearl-diver", "Pearl Diver Cottage", "A map table anchors the main room of this small Mist cottage. There's space for the crew to plan a voyage together, and a tucked-away reading nook for quieter evenings.",
             339, 8, 19, PropertyKind.Small, 7_500_000, 10_000_000),
         Buy("blue-lantern", "Blue Lantern House", "A blue-painted FC house fitted for weekly company dinners. The listing is for the FC master handover.",
             339, 8, 1, PropertyKind.Medium, 24_000_000),

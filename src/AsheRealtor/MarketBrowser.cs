@@ -20,7 +20,11 @@ internal sealed class MarketBrowser
     private readonly Func<int, ImTextureID?>? districtPicture;
     private readonly HashSet<PropertyKind> kinds = [];
     private readonly HashSet<int> markedPlots = [];
-    private readonly Dictionary<string, AuctionPreview> rehearsals = [];
+    private readonly ListingAuctions? auctions;
+    private readonly ListingDetails listingPage;
+    private int auctionRevision;
+    private float? returnToScroll;
+    private bool openDetailAtTop;
     private string world = DemoCatalogue.DefaultWorld;
     private string search = string.Empty;
     private string worldSearch = string.Empty;
@@ -36,12 +40,15 @@ internal sealed class MarketBrowser
     private PropertyListing? selected;
     private IReadOnlyList<PropertyListing> matches = [];
 
-    public MarketBrowser(ListingMode mode, DistrictMap map, IReadOnlyList<string> worlds, Func<int, ImTextureID?>? districtPicture)
+    public MarketBrowser(ListingMode mode, DistrictMap map, IReadOnlyList<string> worlds, Func<int, ImTextureID?>? districtPicture,
+        Func<string, ImTextureID?>? galleryTexture, Action<string, bool>? heading)
     {
         this.mode = mode;
         this.map = map;
         this.worlds = worlds;
         this.districtPicture = districtPicture;
+        auctions = mode == ListingMode.Buy ? new ListingAuctions() : null;
+        listingPage = new ListingDetails(new ListingGallery(path => galleryTexture?.Invoke(path)), auctions, heading);
     }
 
     private static float Px(float value) => value * ImGuiHelpers.GlobalScale;
@@ -51,6 +58,20 @@ internal sealed class MarketBrowser
         ImGui.PushID((int)mode);
         try
         {
+            if (auctions is not null)
+            {
+                auctions.Tick();
+                if (auctionRevision != auctions.Revision)
+                {
+                    auctionRevision = auctions.Revision;
+                    dirty = true;
+                }
+            }
+            if (detail is not null)
+            {
+                DrawDetail(detail);
+                return;
+            }
             ImGui.Spacing();
             ImGui.TextUnformatted(mode == ListingMode.Buy ? "FC estates for sale" : "Homes for rent");
             ImGui.SameLine();
@@ -73,14 +94,14 @@ internal sealed class MarketBrowser
             var height = Math.Max(ImGui.GetContentRegionAvail().Y - Px(2), Px(270));
             if (compact)
             {
-                if (compactList) DrawResults(new Vector2(0, height), true);
+                if (compactList) DrawResults(new Vector2(0, height));
                 else DrawMap(new Vector2(width, height), true);
             }
             else
             {
                 DrawMap(new Vector2(MathF.Floor(width * .57f), height), false);
                 ImGui.SameLine();
-                DrawResults(new Vector2(0, height), false);
+                DrawResults(new Vector2(0, height));
             }
         }
         finally { ImGui.PopID(); }
@@ -184,15 +205,13 @@ internal sealed class MarketBrowser
         if (!dirty) return;
         dirty = false;
         matches = DemoCatalogue.Search(new CatalogueFilter(mode, world, Districts[district], kinds,
-            search, (ListingSort)sort, division == 1, ward == 0 ? null : ward));
+            search, (ListingSort)sort, division == 1, ward == 0 ? null : ward),
+            auctions is null ? null : row => auctions.Summary(row.Id).PriceGil);
         selected = DemoCatalogue.ResolveSelection(matches, selected?.Id);
         markedPlots.Clear();
         foreach (var row in matches)
-            if (!IsClosed(row)) markedPlots.Add(row.Plot ?? DistrictMap.Apartment);
+            if (auctions is null || auctions.Summary(row.Id).IsOpen) markedPlots.Add(row.Plot ?? DistrictMap.Apartment);
     }
-
-    private bool IsClosed(PropertyListing row) =>
-        rehearsals.TryGetValue(row.Id, out var auction) && auction.IsClosed;
 
     private void DrawMap(Vector2 size, bool compact)
     {
@@ -212,20 +231,18 @@ internal sealed class MarketBrowser
         ImGui.EndChild();
     }
 
-    private void DrawResults(Vector2 size, bool compact)
+    private void DrawResults(Vector2 size)
     {
         if (ImGui.BeginChild("##ListingPanel", size, true, ImGuiWindowFlags.AlwaysUseWindowPadding))
         {
-            if (scrollToTop)
+            if (scrollToTop || returnToScroll.HasValue)
             {
-                ImGui.SetScrollY(0);
+                ImGui.SetScrollY(scrollToTop ? 0 : returnToScroll!.Value);
                 scrollToTop = false;
+                returnToScroll = null;
             }
             DrawDistrictPicture();
-            if (detail is not null)
-                DrawDetail(detail, compact);
-            else
-                DrawCards();
+            DrawCards();
         }
         ImGui.EndChild();
     }
@@ -289,7 +306,8 @@ internal sealed class MarketBrowser
             {
                 selected = row;
                 detail = row;
-                scrollToTop = true;
+                returnToScroll = ImGui.GetScrollY();
+                openDetailAtTop = true;
             }
         }
     }
@@ -314,7 +332,13 @@ internal sealed class MarketBrowser
         var plot = row.Plot is { } number ? $"Plot {number}" : $"Apt. {row.ApartmentNumber}";
         var address = $"{row.Kind} · {row.World} · Ward {row.Ward}, {plot}";
         draw.PushClipRect(p + new Vector2(pad, 0), p + size - new Vector2(pad, 0), true);
-        draw.AddText(start, ImGui.GetColorU32(Accent), IsClosed(row) ? "Auction closed" : row.PriceLabel);
+        var price = row.PriceLabel;
+        if (auctions is not null)
+        {
+            var summary = auctions.Summary(row.Id);
+            price = $"{summary.PriceGil:N0} gil · {ListingDetails.PriceCaption(summary)}";
+        }
+        draw.AddText(start, ImGui.GetColorU32(Accent), price);
         draw.AddText(start + new Vector2(0, line), ImGui.GetColorU32(Ink), row.Title);
         draw.AddText(start + new Vector2(0, line * 2), ImGui.GetColorU32(Secondary), address);
         draw.PopClipRect();
@@ -322,35 +346,33 @@ internal sealed class MarketBrowser
         return clicked;
     }
 
-    private void DrawDetail(PropertyListing row, bool compact)
+    private void DrawDetail(PropertyListing row)
     {
-        if (ImGui.Button("Back to listings"))
+        ImGui.Spacing();
+        var back = ImGui.Button("Back to listings");
+        ImGui.SameLine();
+        var showOnMap = ImGui.Button("Show on map");
+        if (back || showOnMap)
         {
+            compactList = back;
             detail = null;
-            scrollToTop = true;
             return;
         }
-        if (compact)
+        var badgeWidth = ImGui.CalcTextSize("Dummy data").X;
+        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        if (ImGui.GetItemRectMax().X + Px(12) + badgeWidth <= right)
+            ImGui.SameLine(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - badgeWidth);
+        ImGui.TextColored(Accent, "Dummy data");
+        if (ImGui.BeginChild("##ListingDetails", Vector2.Zero, false, ImGuiWindowFlags.AlwaysUseWindowPadding))
         {
-            ImGui.SameLine();
-            if (ImGui.Button("Show on map")) compactList = false;
+            if (openDetailAtTop)
+            {
+                ImGui.SetScrollY(0);
+                openDetailAtTop = false;
+            }
+            listingPage.Draw(row);
         }
-        ImGui.Spacing();
-        ImGui.TextColored(Accent, row.PriceLabel);
-        ImGui.TextWrapped(row.Title);
-        ImGui.TextWrapped(row.Address);
-        ImGui.TextWrapped(mode == ListingMode.Buy ? $"{row.Kind} · FC leadership handover" : $"{row.Kind} · Rental access");
-        ImGui.Spacing();
-        ImGui.TextWrapped(row.Summary);
-        if (row.BuyNowGil is { } price) ImGui.TextWrapped($"Buy Now   {price:N0} gil");
-        if (mode == ListingMode.Rent) return;
-        ImGui.Spacing();
-        ImGui.Separator();
-        if (!rehearsals.TryGetValue(row.Id, out var rehearsal))
-            rehearsals[row.Id] = rehearsal = new AuctionPreview();
-        var wasClosed = rehearsal.IsClosed;
-        rehearsal.Draw(row.PriceGil, row.BuyNowGil, showTerms: false);
-        if (wasClosed != rehearsal.IsClosed) dirty = true;
+        ImGui.EndChild();
     }
 
     private void ResetFilters()

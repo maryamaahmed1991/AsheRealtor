@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
+
 namespace AsheRealtor.Core;
 
-public sealed record AuctionBid(ulong BidderId, long Amount, DateTimeOffset PlacedAt);
+public sealed record AuctionBid(ulong BidderId, long Amount, DateTimeOffset PlacedAt, bool IsBuyNow = false);
 
 /// <summary>A local auction. Each successful action returns a new snapshot.</summary>
 public sealed record Auction
@@ -10,7 +12,8 @@ public sealed record Auction
     public long? BuyNowPrice { get; }
     public DateTimeOffset OpensAt { get; }
     public DateTimeOffset EndsAt { get; }
-    public AuctionBid? HighestBid { get; private init; }
+    public ImmutableList<AuctionBid> History { get; private init; } = [];
+    public AuctionBid? HighestBid => History.Count == 0 ? null : History[^1];
     public DateTimeOffset? ClosedAt { get; private init; }
     public AuctionBid? SelectedBid => ClosedAt.HasValue ? HighestBid : null;
 
@@ -35,21 +38,28 @@ public sealed record Auction
     public Auction PlaceBid(ulong bidderId, long amount, DateTimeOffset now)
     {
         ValidateBidder(bidderId, now);
-        if (amount < OpeningBid)
-            throw new ArgumentOutOfRangeException(nameof(amount), "The bid must cover the opening bid.");
-        if (HighestBid is { } current && amount <= current.Amount)
-            throw new ArgumentOutOfRangeException(nameof(amount), "The bid must exceed the current highest bid.");
-        if (BuyNowPrice is { } price && amount >= price)
-            throw new ArgumentOutOfRangeException(nameof(amount), "Use Buy Now to select the listing at its fixed price.");
+        if (BidAmountError(amount) is { } error)
+            throw new ArgumentOutOfRangeException(nameof(amount), error);
 
-        return this with { HighestBid = new AuctionBid(bidderId, amount, now) };
+        return this with { History = History.Add(new AuctionBid(bidderId, amount, now)) };
+    }
+
+    public string? BidAmountError(long amount)
+    {
+        if (amount < OpeningBid)
+            return $"The opening bid is {OpeningBid:N0} gil.";
+        if (HighestBid is { } current && amount <= current.Amount)
+            return $"Bid above {current.Amount:N0} gil.";
+        if (BuyNowPrice is { } price && amount >= price)
+            return $"Choose Buy Now for {price:N0} gil.";
+        return null;
     }
 
     public Auction BuyNow(ulong bidderId, DateTimeOffset now)
     {
         ValidateBidder(bidderId, now);
         var price = BuyNowPrice ?? throw new InvalidOperationException("This auction has no Buy Now price.");
-        return this with { HighestBid = new AuctionBid(bidderId, price, now), ClosedAt = now };
+        return this with { History = History.Add(new AuctionBid(bidderId, price, now, IsBuyNow: true)), ClosedAt = now };
     }
 
     public Auction Close(DateTimeOffset now)
