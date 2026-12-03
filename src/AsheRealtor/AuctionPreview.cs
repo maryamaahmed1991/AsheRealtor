@@ -15,10 +15,12 @@ internal sealed class AuctionPreview
     private string amountText = string.Empty;
     private string feedback = string.Empty;
 
-    public void Draw(long openingGil, long? buyNowGil)
+    public bool IsClosed => auction?.ClosedAt.HasValue == true;
+
+    public void Draw(long openingGil, long? buyNowGil, bool showTerms = true)
     {
-        ImGui.TextWrapped("Local auction rehearsal");
-        ImGui.TextWrapped("Try the draft prices with two fictional bidders and simulated gil.");
+        ImGui.TextWrapped(showTerms ? "Auction rehearsal · Dummy data" : "Auction rehearsal");
+        ImGui.TextWrapped("Try bidding with two fictional buyers and simulated gil.");
         ImGui.Spacing();
 
         if (auction is null)
@@ -29,7 +31,8 @@ internal sealed class AuctionPreview
                 ImGui.TextWrapped("Set Buy Now above the opening bid in the draft, or leave it off.");
             else
             {
-                DrawTerms(openingGil, buyNowGil);
+                if (showTerms)
+                    DrawTerms(openingGil, buyNowGil);
                 if (ImGui.Button("Start rehearsal"))
                 {
                     auction = new Auction(Seller, openingGil, Start, Start.AddDays(1), buyNowGil);
@@ -41,7 +44,8 @@ internal sealed class AuctionPreview
             return;
         }
 
-        DrawTerms(auction.OpeningBid, auction.BuyNowPrice);
+        if (showTerms)
+            DrawTerms(auction.OpeningBid, auction.BuyNowPrice);
         ImGui.Separator();
         if (auction.ClosedAt.HasValue)
         {

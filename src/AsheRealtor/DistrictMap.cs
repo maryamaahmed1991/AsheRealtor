@@ -1,0 +1,240 @@
+using System.Globalization;
+using System.Numerics;
+using AsheRealtor.Core;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Plugin.Services;
+using Lumina.Excel.Exceptions;
+using Lumina.Excel.Sheets;
+
+namespace AsheRealtor;
+
+internal readonly record struct DistrictMapPin(int Plot, Vector2 Uv);
+internal sealed record DistrictMapLayout(string TexturePath, DistrictMapPin[] Pins);
+
+internal sealed class DistrictMap(Func<int, bool, DistrictMapLayout?> readLayout, Func<string, ImTextureID?> getTexture)
+{
+    private enum PinLayer : byte { Dot, Numbered, Listed, Selected, Hovered }
+
+    public const int Apartment = HousingMapProjection.Apartment;
+    private const float MaxZoom = 4;
+    private const uint Ink = 0xFF322C26;
+    private const uint Paper = 0xFFF8F5EC;
+    private const uint Gold = 0xFF5DC2FF;
+    private const uint Teal = 0xFFB9E894;
+    private static readonly string[] Labels = Enumerable.Range(0, 61)
+        .Select(index => index == Apartment ? "A" : index.ToString(CultureInfo.InvariantCulture)).ToArray();
+    private static readonly Vector2[] StarOutline = Enumerable.Range(0, 10)
+        .Select(i => (i % 2 == 0 ? 1f : 0.46f) * new Vector2(MathF.Sin(i * MathF.PI / 5), -MathF.Cos(i * MathF.PI / 5)))
+        .ToArray();
+    private readonly Dictionary<(int, bool), DistrictMapLayout?> layouts = [];
+    private (int, bool)? showing;
+    private float zoom = 1;
+    private Vector2 pan;
+    private bool dragged;
+
+    public DistrictMap(IDataManager data, ITextureProvider textures)
+        : this((territory, subdivision) => DistrictMapData.Read(data.GetSubrowExcelSheet<HousingMapMarkerInfo>(), territory, subdivision),
+            path => textures.GetFromGame(path).GetWrapOrDefault()?.Handle) { }
+
+    public int? Draw(int territoryId, bool subdivision, IReadOnlySet<int> activePlots, int? selectedPlot, bool rental = false)
+    {
+        var key = (territoryId, subdivision);
+        if (showing != key)
+        {
+            showing = key;
+            Reset();
+        }
+        if (!layouts.TryGetValue(key, out var layout))
+        {
+            try { layout = readLayout(territoryId, subdivision); }
+            catch (Exception error) when (error is SheetNotFoundException or MismatchedColumnHashException or UnsupportedLanguageException)
+            {
+                layout = null;
+            }
+            layouts[key] = layout;
+        }
+        if (layout is null || layout.Pins.Length == 0)
+        {
+            ImGui.TextWrapped("District map data is unavailable. Select a property from the listings.");
+            return null;
+        }
+
+        ImGui.PushID("district-map");
+        try
+        {
+            DrawToolbar(rental);
+            var size = ImGui.GetContentRegionAvail();
+            if (size.X < 10 || size.Y < 10) return null;
+            var origin = ImGui.GetCursorScreenPos();
+            var pressed = ImGui.InvisibleButton("##canvas", size, ImGuiButtonFlags.MouseButtonLeft);
+            var hovered = ImGui.IsItemHovered();
+            if (ImGui.IsItemActivated()) dragged = false;
+            var font = ImGui.GetFontSize();
+            var radius = font * 0.68f;
+            var low = layout.Pins[0].Uv;
+            var high = low;
+            foreach (var pin in layout.Pins)
+            {
+                low = Vector2.Min(low, pin.Uv);
+                high = Vector2.Max(high, pin.Uv);
+            }
+            var bounds = Vector2.Max(high - low, new Vector2(0.01f));
+            var inset = MathF.Min(font * 2.2f, MathF.Min(size.X, size.Y) * 0.16f);
+            var fit = MathF.Min((size.X - 2 * inset) / bounds.X, (size.Y - 2 * inset) / bounds.Y);
+            var scale = fit * zoom;
+            if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left))
+            {
+                pan -= ImGui.GetIO().MouseDelta / scale;
+                dragged = true;
+            }
+            var middle = (low + high) * 0.5f;
+            var center = Vector2.Clamp(middle + pan, low, high);
+            pan = center - middle;
+            var mapOrigin = origin + size / 2 - center * scale;
+            var mouse = ImGui.GetMousePos();
+            DistrictMapPin? nearest = null;
+            var nearestDistance = radius * radius * 1.55f;
+            if (hovered && !dragged)
+            {
+                foreach (var pin in layout.Pins)
+                {
+                    var distance = Vector2.DistanceSquared(mouse, mapOrigin + pin.Uv * scale);
+                    if (distance > nearestDistance) continue;
+                    nearest = pin;
+                    nearestDistance = distance;
+                }
+            }
+
+            var draw = ImGui.GetWindowDrawList();
+            draw.PushClipRect(origin, origin + size, true);
+            try
+            {
+                draw.AddRectFilled(origin, origin + size, Ink);
+                if (getTexture(layout.TexturePath) is { } texture)
+                    draw.AddImage(texture, mapOrigin, mapOrigin + new Vector2(scale));
+                else
+                    draw.AddText(origin + new Vector2(5), Paper, "Map texture unavailable");
+                DrawPins(draw, layout.Pins, mapOrigin, scale, radius, activePlots, selectedPlot, nearest?.Plot, rental);
+            }
+            finally { draw.PopClipRect(); }
+
+            if (nearest is { } hit)
+            {
+                var name = hit.Plot == Apartment ? "Apartment building" : $"Plot {hit.Plot}";
+                ImGui.SetTooltip(activePlots.Contains(hit.Plot) ? $"{name} · {(rental ? "Rental listing" : "Auction listing")}" : name);
+            }
+            if (hovered && nearest.HasValue) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            if (ImGui.IsItemActive() && dragged) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+            var clicked = pressed && !dragged ? nearest?.Plot : null;
+            if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) dragged = false;
+            return clicked;
+        }
+        finally { ImGui.PopID(); }
+    }
+
+    private void DrawToolbar(bool rental)
+    {
+        if (ImGui.SmallButton("-##out")) zoom = MathF.Max(1, zoom / 1.45f);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("+##in")) zoom = MathF.Min(MaxZoom, zoom * 1.45f);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Fit")) Reset();
+        if (ImGui.GetContentRegionAvail().X > ImGui.GetFontSize() * 16) ImGui.SameLine();
+        var position = ImGui.GetCursorScreenPos();
+        var font = ImGui.GetFontSize();
+        var center = position + new Vector2(font * 0.5f, ImGui.GetTextLineHeight() * 0.52f);
+        var draw = ImGui.GetWindowDrawList();
+        if (rental) draw.AddCircleFilled(center, font * 0.31f, Teal);
+        else DrawStar(draw, center, font * 0.42f, Gold);
+        ImGui.Dummy(new Vector2(font, ImGui.GetTextLineHeight()));
+        ImGui.SameLine(0, 2);
+        ImGui.TextUnformatted(rental ? "Rental    A  Apartments" : "Auction    A  Apartments");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Drag to pan. Use + and - to zoom.");
+    }
+
+    private static void DrawPins(ImDrawListPtr draw, DistrictMapPin[] pins, Vector2 origin, float scale, float radius,
+        IReadOnlySet<int> listed, int? selected, int? hovered, bool rental)
+    {
+        // Reserve the full badges for listings, selection, and hover before laying out neighboring plot numbers.
+        // All hit targets stay at their real coordinates, including plots displayed as dots at the current zoom.
+        Span<PinLayer> layers = stackalloc PinLayer[pins.Length];
+        Span<Vector2> reserved = stackalloc Vector2[pins.Length];
+        var count = 0;
+        for (var i = 0; i < pins.Length; ++i)
+        {
+            var plot = pins[i].Plot;
+            var layer = plot == hovered ? PinLayer.Hovered : plot == selected ? PinLayer.Selected :
+                listed.Contains(plot) ? PinLayer.Listed : PinLayer.Dot;
+            layers[i] = layer;
+            if (layer != PinLayer.Dot) reserved[count++] = pins[i].Uv;
+        }
+
+        var clearance = (2 * radius + 2) / scale;
+        var clearanceSquared = clearance * clearance;
+        for (var i = 0; i < pins.Length; ++i)
+        {
+            if (layers[i] != PinLayer.Dot) continue;
+            var pin = pins[i];
+            var overlaps = false;
+            foreach (var center in reserved[..count])
+            {
+                if (Vector2.DistanceSquared(pin.Uv, center) >= clearanceSquared) continue;
+                overlaps = true;
+                break;
+            }
+            if (overlaps)
+            {
+                var position = origin + pin.Uv * scale;
+                draw.AddCircleFilled(position, radius * 0.31f + 1, Paper, 16);
+                draw.AddCircleFilled(position, radius * 0.31f, Ink, 16);
+            }
+            else
+            {
+                layers[i] = PinLayer.Numbered;
+                reserved[count++] = pin.Uv;
+            }
+        }
+
+        for (var layer = PinLayer.Numbered; layer <= PinLayer.Hovered; ++layer)
+        {
+            for (var i = 0; i < pins.Length; ++i)
+            {
+                if (layers[i] != layer) continue;
+                DrawPin(draw, pins[i], origin, scale, radius, listed.Contains(pins[i].Plot), rental, layer >= PinLayer.Selected);
+            }
+        }
+    }
+
+    private static void DrawPin(ImDrawListPtr draw, DistrictMapPin pin, Vector2 origin, float scale, float radius,
+        bool listed, bool rental, bool emphasized)
+    {
+        var p = origin + pin.Uv * scale;
+        var fill = listed ? (rental ? Teal : Gold) : Ink;
+        var text = listed ? Ink : Paper;
+        draw.AddCircleFilled(p, radius + (emphasized ? 3 : 1.2f), emphasized ? 0xFFFFFFFF : 0xDF151515, 24);
+        draw.AddCircleFilled(p, radius, fill, 24);
+        var label = Labels[pin.Plot];
+        var textSize = ImGui.CalcTextSize(label);
+        draw.AddText(Vector2.Round(p - textSize * 0.5f), text, label);
+        if (listed && !rental)
+        {
+            var star = p + new Vector2(radius * 0.83f, -radius * 0.8f);
+            DrawStar(draw, star, radius * 0.77f, Ink);
+            DrawStar(draw, star, radius * 0.57f, Gold);
+        }
+    }
+
+    private static void DrawStar(ImDrawListPtr draw, Vector2 center, float size, uint color)
+    {
+        for (var i = 0; i < StarOutline.Length; i++)
+            draw.AddTriangleFilled(center, center + StarOutline[i] * size,
+                center + StarOutline[(i + 1) % StarOutline.Length] * size, color);
+    }
+
+    private void Reset()
+    {
+        zoom = 1;
+        pan = Vector2.Zero;
+        dragged = false;
+    }
+}

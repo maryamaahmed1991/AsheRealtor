@@ -12,6 +12,8 @@ internal sealed class RealtorWindow : Window
     private readonly Func<Task<EstateSnapshot>> read;
     private readonly Action<Configuration> save;
     private readonly IPluginLog log;
+    private readonly MarketBrowser buy;
+    private readonly MarketBrowser rent;
     private Configuration config;
     private AuctionPreview preview = new();
     private EstateSnapshot? observation;
@@ -24,14 +26,17 @@ internal sealed class RealtorWindow : Window
     private string message = string.Empty;
     private string checkedAt = string.Empty;
 
-    public RealtorWindow(Func<Task<EstateSnapshot>> read, Configuration config, Action<Configuration> save, IPluginLog log)
-        : base("Ashe's Realtor###AsheRealtorMain")
+    public RealtorWindow(Func<Task<EstateSnapshot>> read, Configuration config, Action<Configuration> save, IPluginLog log,
+        DistrictMap map, IReadOnlyList<string> worlds, Func<int, ImTextureID?>? districtPicture = null)
+        : base("Ashe's Realtor###AsheRealtorMarket")
     {
         this.read = read;
         this.config = config;
         this.save = save;
         this.log = log;
-        Size = new Vector2(480, 400);
+        buy = new MarketBrowser(ListingMode.Buy, map, worlds, districtPicture);
+        rent = new MarketBrowser(ListingMode.Rent, map, worlds, districtPicture);
+        Size = new Vector2(1040, 690);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints
         {
@@ -45,6 +50,7 @@ internal sealed class RealtorWindow : Window
 
     public override void Draw()
     {
+        using var style = RealtorStyle.Push();
         var currentSession = Volatile.Read(ref session);
         if (displayedSession != currentSession)
         {
@@ -55,13 +61,34 @@ internal sealed class RealtorWindow : Window
             preview = new AuctionPreview();
         }
         FinishCheck();
-        if (pending is null && observation is null && message.Length == 0)
-            StartCheck();
-
         if (!ImGui.BeginTabBar("##RealtorTabs"))
+            return;
+        if (ImGui.BeginTabItem("Buy"))
+        {
+            buy.Draw();
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Rent"))
+        {
+            rent.Draw();
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Sell"))
+        {
+            DrawSell();
+            ImGui.EndTabItem();
+        }
+        ImGui.EndTabBar();
+    }
+
+    private void DrawSell()
+    {
+        if (!ImGui.BeginTabBar("##SellerTools"))
             return;
         if (ImGui.BeginTabItem("FC listing draft"))
         {
+            if (pending is null && observation is null && message.Length == 0)
+                StartCheck();
             DrawDraft();
             ImGui.EndTabItem();
         }

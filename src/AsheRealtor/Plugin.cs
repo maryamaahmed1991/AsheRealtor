@@ -2,6 +2,8 @@ using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using Lumina.Excel.Sheets;
+using AsheRealtor.Core;
 
 namespace AsheRealtor;
 
@@ -15,19 +17,26 @@ public sealed class Plugin : IDalamudPlugin
     private readonly RealtorWindow window;
 
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IFramework framework,
-        IClientState client, IPlayerState player, ICondition conditions, IPluginLog log)
+        IClientState client, IPlayerState player, ICondition conditions, IPluginLog log,
+        IDataManager data, ITextureProvider textures)
     {
         this.pluginInterface = pluginInterface;
         this.commands = commands;
         this.client = client;
         var reader = new EstateReader(framework, client, player, conditions);
         var config = pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        var worlds = data.GetExcelSheet<World>().Where(world => world.IsPublic)
+            .Select(world => world.Name.ExtractText()).Concat(DemoCatalogue.Worlds)
+            .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
         window = new RealtorWindow(() => framework.RunOnFrameworkThread(reader.Read), config,
-            pluginInterface.SavePluginConfig, log);
+            pluginInterface.SavePluginConfig, log, new DistrictMap(data, textures), worlds,
+            territoryId => LocalityPictures.TexturePath(territoryId) is { } path
+                ? textures.GetFromGame(path).GetWrapOrDefault()?.Handle : null);
         windows.AddWindow(window);
         commands.AddHandler(Command, new CommandInfo((_, _) => Open())
         {
-            HelpMessage = "Open your FC estate listing draft and local auction preview.",
+            HelpMessage = "Browse housing listings and prepare an FC estate listing draft.",
         });
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.OpenMainUi += Open;

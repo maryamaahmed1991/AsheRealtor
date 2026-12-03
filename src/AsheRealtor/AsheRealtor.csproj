@@ -1,11 +1,11 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.1.0.2</Version>
+    <Version>0.2.0.0</Version>
     <IconUrl>https://raw.githubusercontent.com/maryamaahmed1991/AsheRealtor/v0.1.0.1/icon.png</IconUrl>
     <Author>Ashe</Author>
     <Name>Ashe's Realtor</Name>
     <Punchline>Going once, going twice… going home!</Punchline>
-    <Description>Prepare a Free Company estate handover listing and try its bidding workflow locally.</Description>
+    <Description>Browse dummy FC estate auctions and rental listings on neighborhood maps, try a local auction, and prepare an FC estate handover draft.</Description>
     <Tags>housing;estate</Tags>
     <!-- The SDK's net10.0-windows target defaults to 7.0. Supplying the moniker
          directly also supports build agents without Windows SDK registry access. -->

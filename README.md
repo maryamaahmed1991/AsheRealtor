@@ -25,7 +25,15 @@ The membership clock starts when the winning character joins the FC. An existing
 
 ## Current development build
 
-Open `/asherealtor`. **FC listing draft** reads the character's FC estate slot on demand. For the master check, open the game's Free Company window on the Members tab and show the page containing the current character. The reader compares the FC profile and roster with the logged-in character's identity on their home world. The status line explains missing evidence.
+Open `/asherealtor` for **Buy**, **Rent**, and **Sell**.
+
+**Buy** and **Rent** have separate searches labeled **Dummy data**. The catalogue contains 15 fictional FC handovers and 15 rental access offers across Cactuar, Balmung, and Odin. Start on Cactuar in Mist to see several examples at once. Filter by world, district, ward, division, and one or more property types. Search by name or address, or sort by price. The rental price covers the displayed term.
+
+The map uses housing coordinates and textures from your FFXIV installation. The main division shows plots 1–30 and the subdivision shows 31–60. **A** marks the apartment building in each division. Gold stars identify open dummy auctions, and the rental view highlights matching rental listings. Click a pin to narrow the results to that location, then open a listing card for details. **All wards** includes matching addresses in every ward. Drag the map to pan, use **+** or **-** to zoom, and **Fit** to return to the full division. Smaller windows offer **Map** and **List** views. Where plot numbers would overlap, hover a dot or zoom in to read the number.
+
+You can try bidding and Buy Now from a Buy listing. Closing its rehearsal removes the open-auction star when it was the last open match on that plot. The fictional bids and results last for the current plugin session. Rental listings describe example venue access and have no booking or payment action.
+
+Under **Sell**, **FC listing draft** reads the character's FC estate slot on demand. For the master check, open the game's Free Company window on the Members tab and show the page containing the current character. The reader compares the FC profile and roster with the logged-in character's identity on their home world. The status line explains missing evidence.
 
 **Save local draft** repeats the check before saving prices. Each draft belongs to one character, FC and plot in that instance's `AsheRealtor` Dalamud configuration. The saved prices reload when the character checks the same estate again. The check is a local observation. A public marketplace needs its own way to establish trust in a seller.
 
@@ -43,11 +51,11 @@ Use a Windows .NET 10 SDK and the API 15 Dalamud development assemblies. Run fro
 
 The offline option uses an already-populated NuGet cache. On a fresh machine, omit `-Offline` to restore packages. The script runs the core tests, builds Release, validates the manifest and package contents, and writes `artifacts/AsheRealtor-<version>.zip`. The entry assembly is `src/AsheRealtor/bin/Release/AsheRealtor.dll`. For a live test, add that DLL to Dalamud's Dev Plugin Locations and load Ashe's Realtor from the developer plugins list.
 
-For a release, pass the version you built to `.\scripts\New-Repository.ps1`, for example `.\scripts\New-Repository.ps1 -Version 0.1.0.2`. The script generates `repo.json` from the manifest inside the matching ZIP and prints the ZIP's SHA-256. Upload that same ZIP to the corresponding `v<version>` GitHub release and verify the asset digest before publishing the generated feed to `main`.
+For a release, pass the version you built to `.\scripts\New-Repository.ps1`, for example `.\scripts\New-Repository.ps1 -Version 0.2.0.0`. The script generates `repo.json` from the manifest inside the matching ZIP and prints the ZIP's SHA-256. Upload that same ZIP to the corresponding `v<version>` GitHub release and verify the asset digest before publishing the generated feed to `main`.
 
 ## First in-game checks
 
-1. As the FC master on your home world, open the Members tab and run `/asherealtor`. Compare world, district, ward and plot with the in-game FC Estate panel. Enter prices, save a draft, then close and reopen the Realtor window and confirm the saved values.
+1. As the FC master on your home world, open the Members tab, run `/asherealtor`, and choose **Sell → FC listing draft**. Compare world, district, ward and plot with the in-game FC Estate panel. Enter prices, save a draft, then close and reopen the Realtor window and confirm the saved values.
 2. On an ordinary member of the same FC, check the same address. The master check should identify another master and disable saving. A personal estate alone should never produce an FC draft.
 3. Close Members, examine a different FC profile, or visit another world. Check again. Missing evidence should disable saving and explain which screen or world to return to. Switch characters and verify that the previous character's prices cannot be saved under the new identity.
 4. In Auction preview, have Rowan place the opening bid, then have Wren enter the same bid and a higher one. Jump to the deadline and check the winner. Reset and try Buy Now, then reset and close an empty auction.

@@ -24,17 +24,19 @@ public static class EstateEvidence
             wardIndex >= 30 || unit >= 60 || roomNumber != 0)
             return null;
 
-        var district = territory switch
-        {
-            339 => "Mist",
-            340 => "The Lavender Beds",
-            341 => "The Goblet",
-            641 => "Shirogane",
-            979 => "Empyreum",
-            _ => null,
-        };
+        var district = DistrictName(territory);
         return district is null ? null : new EstateAddress(homeWorld, worldName, territory, district, wardIndex + 1, unit + 1);
     }
+
+    internal static string? DistrictName(int territory) => territory switch
+    {
+        339 => "Mist",
+        340 => "The Lavender Beds",
+        341 => "The Goblet",
+        641 => "Shirogane",
+        979 => "Empyreum",
+        _ => null,
+    };
 
     public static EstateAuthority CompareMaster(ulong activeCharacterId, ushort homeWorld, string activeName,
         ulong companyId, ushort profileWorld, string masterName, ulong rosterCompanyId,
