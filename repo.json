@@ -3,8 +3,8 @@
     "Author": "Ashe",
     "Name": "Ashe's Realtor",
     "InternalName": "AsheRealtor",
-    "AssemblyVersion": "0.1.0.2",
-    "Description": "Prepare a Free Company estate handover listing and try its bidding workflow locally.",
+    "AssemblyVersion": "0.2.0.0",
+    "Description": "Browse dummy FC estate auctions and rental listings on neighborhood maps, try a local auction, and prepare an FC estate handover draft.",
     "ApplicableVersion": "any",
     "Tags": [
       "housing",
@@ -19,7 +19,7 @@
     "Punchline": "Going once, going twice… going home!",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/maryamaahmed1991/AsheRealtor",
-    "DownloadLinkInstall": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.1.0.2/AsheRealtor-0.1.0.2.zip",
-    "DownloadLinkUpdate": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.1.0.2/AsheRealtor-0.1.0.2.zip"
+    "DownloadLinkInstall": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.2.0.0/AsheRealtor-0.2.0.0.zip",
+    "DownloadLinkUpdate": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.2.0.0/AsheRealtor-0.2.0.0.zip"
   }
 ]
