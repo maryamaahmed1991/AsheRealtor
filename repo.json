@@ -3,7 +3,7 @@
     "Author": "Ashe",
     "Name": "Ashe's Realtor",
     "InternalName": "AsheRealtor",
-    "AssemblyVersion": "0.1.0.1",
+    "AssemblyVersion": "0.1.0.2",
     "Description": "Prepare a Free Company estate handover listing and try its bidding workflow locally.",
     "ApplicableVersion": "any",
     "Tags": [
@@ -16,10 +16,10 @@
     "CanUnloadAsync": false,
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/maryamaahmed1991/AsheRealtor/v0.1.0.1/icon.png",
-    "Punchline": "Draft a Free Company estate handover listing and preview its auction.",
+    "Punchline": "Going once, going twice… going home!",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/maryamaahmed1991/AsheRealtor",
-    "DownloadLinkInstall": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.1.0.1/AsheRealtor-0.1.0.1.zip",
-    "DownloadLinkUpdate": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.1.0.1/AsheRealtor-0.1.0.1.zip"
+    "DownloadLinkInstall": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.1.0.2/AsheRealtor-0.1.0.2.zip",
+    "DownloadLinkUpdate": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.1.0.2/AsheRealtor-0.1.0.2.zip"
   }
 ]
