@@ -75,7 +75,7 @@ internal sealed class MarketBrowser
             ImGui.Spacing();
             ImGui.TextUnformatted(mode == ListingMode.Buy ? "FC estates for sale" : "Homes for rent");
             ImGui.SameLine();
-            ImGui.TextColored(Accent, "Dummy data");
+            ImGui.TextColored(Secondary, "Dummy data");
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Fictional listings on Cactuar, Balmung and Odin.");
             var width = ImGui.GetContentRegionAvail().X;
@@ -183,13 +183,11 @@ internal sealed class MarketBrowser
 
     private static bool Choice(string label, bool selected)
     {
-        ImGui.PushStyleColor(ImGuiCol.Button, selected ? Selected : Surface);
+        ImGui.PushStyleColor(ImGuiCol.Button, selected ? Selected : Panel);
+        ImGui.PushStyleColor(ImGuiCol.Border, selected ? Accent : Border);
         ImGui.PushStyleColor(ImGuiCol.Text, selected ? Accent : Ink);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(5));
-        var clicked = ImGui.Button(label);
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor(2);
-        return clicked;
+        try { return ImGui.Button(label); }
+        finally { ImGui.PopStyleColor(3); }
     }
 
     private void FilterChanged()
@@ -263,8 +261,9 @@ internal sealed class MarketBrowser
         var center = new Vector2(.5f);
         draw.AddImage(texture, start, start + size, center - extent, center + extent);
         var band = ImGui.GetTextLineHeight() + Px(8);
-        draw.AddRectFilled(start + new Vector2(0, height - band), start + size, 0xC51A1716);
-        draw.AddText(start + new Vector2(Px(8), height - band + Px(4)), ImGui.GetColorU32(Ink),
+        var captionBackground = new Vector4(Ink.X, Ink.Y, Ink.Z, .88f);
+        draw.AddRectFilled(start + new Vector2(0, height - band), start + size, ImGui.GetColorU32(captionBackground));
+        draw.AddText(start + new Vector2(Px(8), height - band + Px(4)), ImGui.GetColorU32(OnPrimary),
             $"{DistrictNames[district]} · District view");
     }
 
@@ -299,17 +298,22 @@ internal sealed class MarketBrowser
             return;
         }
         ImGui.Spacing();
-        foreach (var row in matches)
+        // Selectable supplies the hit area and keyboard navigation; each card paints its own rounded surface.
+        ImGui.PushStyleColor(ImGuiCol.Header, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, Vector4.Zero);
+        try
         {
-            if (!AtFocusedPlot(row)) continue;
-            if (DrawCard(row))
+            foreach (var row in matches)
             {
+                if (!AtFocusedPlot(row) || !DrawCard(row)) continue;
                 selected = row;
                 detail = row;
                 returnToScroll = ImGui.GetScrollY();
                 openDetailAtTop = true;
             }
         }
+        finally { ImGui.PopStyleColor(3); }
     }
 
     private bool AtFocusedPlot(PropertyListing item) =>
@@ -325,8 +329,13 @@ internal sealed class MarketBrowser
         var clicked = ImGui.Selectable($"##listing-{row.Id}", row == selected, ImGuiSelectableFlags.None, size);
         var draw = ImGui.GetWindowDrawList();
         var hovered = ImGui.IsItemHovered();
-        draw.AddRectFilled(p, p + size, ImGui.GetColorU32(hovered ? Hover : Surface), Px(6));
-        if (row == selected || hovered)
+        var focused = ImGui.IsItemFocused();
+        var isSelected = row == selected;
+        var fill = isSelected ? Selected : hovered ? Hover : Panel;
+        draw.AddRectFilled(p, p + size, ImGui.GetColorU32(fill), Px(6));
+        draw.AddRect(p, p + size, ImGui.GetColorU32(focused || isSelected ? Accent : Border), Px(6), ImDrawFlags.None,
+            Px(focused ? 2 : 1));
+        if (isSelected)
             draw.AddRectFilled(p + new Vector2(0, Px(5)), p + new Vector2(Px(3), size.Y - Px(5)), ImGui.GetColorU32(Accent));
         var start = p + new Vector2(pad, pad);
         var plot = row.Plot is { } number ? $"Plot {number}" : $"Apt. {row.ApartmentNumber}";
@@ -362,7 +371,7 @@ internal sealed class MarketBrowser
         var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
         if (ImGui.GetItemRectMax().X + Px(12) + badgeWidth <= right)
             ImGui.SameLine(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - badgeWidth);
-        ImGui.TextColored(Accent, "Dummy data");
+        ImGui.TextColored(Secondary, "Dummy data");
         if (ImGui.BeginChild("##ListingDetails", Vector2.Zero, false, ImGuiWindowFlags.AlwaysUseWindowPadding))
         {
             if (openDetailAtTop)

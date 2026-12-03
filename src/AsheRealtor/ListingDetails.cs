@@ -93,17 +93,10 @@ internal sealed class ListingDetails(ListingGallery gallery, ListingAuctions? au
             Heading(sale.IsOpen ? sale.Countdown : sale.StatusLabel);
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip(sale.EndsAt.ToLocalTime().ToString("f"));
-            var field = new Vector4(.20f, .24f, .28f, 1);
-            ImGui.PushStyleColor(ImGuiCol.FrameBg, field);
-            ImGui.PushStyleColor(ImGuiCol.Button, field);
-            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(.39f, .45f, .50f, 1));
-            ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, Px(1));
+            ImGui.PushStyleColor(ImGuiCol.Button, Panel);
+            ImGui.PushStyleColor(ImGuiCol.Border, Vector4.Lerp(Secondary, Border, .35f));
             try { auctionPanel.DrawActions(listing, auctions); }
-            finally
-            {
-                ImGui.PopStyleVar();
-                ImGui.PopStyleColor(3);
-            }
+            finally { ImGui.PopStyleColor(2); }
         }
         else
         {

@@ -49,9 +49,14 @@ internal sealed class RealtorWindow : Window
     public void InvalidateSession() => Interlocked.Increment(ref session);
     public override void OnOpen() => InvalidateSession();
 
+    // The native window frame is drawn between these hooks. Keep layout variables
+    // inside Draw so Dalamud can independently manage its per-window opacity.
+    public override void PreDraw() => RealtorStyle.PushColors();
+    public override void PostDraw() => RealtorStyle.PopColors();
+
     public override void Draw()
     {
-        using var style = RealtorStyle.Push();
+        using var style = RealtorStyle.PushLayout();
         var currentSession = Volatile.Read(ref session);
         if (displayedSession != currentSession)
         {
@@ -64,17 +69,17 @@ internal sealed class RealtorWindow : Window
         FinishCheck();
         if (!ImGui.BeginTabBar("##RealtorTabs"))
             return;
-        if (ImGui.BeginTabItem("Buy"))
+        if (RealtorStyle.BeginTab("Buy"))
         {
             buy.Value.Draw();
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Rent"))
+        if (RealtorStyle.BeginTab("Rent"))
         {
             rent.Draw();
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Sell"))
+        if (RealtorStyle.BeginTab("Sell"))
         {
             DrawSell();
             ImGui.EndTabItem();
@@ -86,14 +91,14 @@ internal sealed class RealtorWindow : Window
     {
         if (!ImGui.BeginTabBar("##SellerTools"))
             return;
-        if (ImGui.BeginTabItem("FC listing draft"))
+        if (RealtorStyle.BeginTab("FC listing draft"))
         {
             if (pending is null && observation is null && message.Length == 0)
                 StartCheck();
             DrawDraft();
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Auction preview"))
+        if (RealtorStyle.BeginTab("Auction preview"))
         {
             if (opening.Length == 0 && buyNow.Length == 0)
                 preview.Draw(100, 500);
@@ -134,7 +139,7 @@ internal sealed class RealtorWindow : Window
         ImGui.EndDisabled();
 
         ImGui.BeginDisabled(pending is not null || editingKey is null);
-        if (ImGui.Button("Save local draft"))
+        if (RealtorStyle.PrimaryButton("Save local draft"))
         {
             if (DraftPrices.TryRead(opening, buyNow, out var terms, out var feedback))
                 StartCheck(terms);

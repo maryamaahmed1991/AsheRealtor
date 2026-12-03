@@ -44,12 +44,7 @@ internal sealed class ListingAuctionPanel
         if (ImGui.InputTextWithHint("##listingBidAmount", "Whole gil", ref amount, 32))
             feedback = string.Empty;
         var changed = false;
-        ImGui.PushStyleColor(ImGuiCol.Button, Accent);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Vector4.Lerp(Accent, Vector4.One, .15f));
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, Vector4.Lerp(Accent, Vector4.One, .25f));
-        ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(.06f, .08f, .10f, 1));
-        var bidClicked = ImGui.Button("Place bid", new Vector2(-1, 0));
-        ImGui.PopStyleColor(4);
+        var bidClicked = PrimaryButton("Place bid", new Vector2(-1, 0));
         if (bidClicked)
             changed = Submit(row.Id, auctions, false);
         if (sale.BuyNowPrice is { } price &&

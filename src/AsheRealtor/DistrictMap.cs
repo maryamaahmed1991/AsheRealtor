@@ -17,10 +17,8 @@ internal sealed class DistrictMap(Func<int, bool, DistrictMapLayout?> readLayout
 
     public const int Apartment = HousingMapProjection.Apartment;
     private const float MaxZoom = 4;
-    private const uint Ink = 0xFF322C26;
-    private const uint Paper = 0xFFF8F5EC;
-    private const uint Gold = 0xFF5DC2FF;
-    private const uint Teal = 0xFFB9E894;
+    private const uint Gold = 0xFF56CAFF;
+    private const uint Teal = 0xFFD3DD76;
     private static readonly string[] Labels = Enumerable.Range(0, 61)
         .Select(index => index == Apartment ? "A" : index.ToString(CultureInfo.InvariantCulture)).ToArray();
     private static readonly Vector2[] StarOutline = Enumerable.Range(0, 10)
@@ -109,11 +107,11 @@ internal sealed class DistrictMap(Func<int, bool, DistrictMapLayout?> readLayout
             draw.PushClipRect(origin, origin + size, true);
             try
             {
-                draw.AddRectFilled(origin, origin + size, Ink);
+                draw.AddRectFilled(origin, origin + size, ImGui.GetColorU32(RealtorStyle.Surface));
                 if (getTexture(layout.TexturePath) is { } texture)
                     draw.AddImage(texture, mapOrigin, mapOrigin + new Vector2(scale));
                 else
-                    draw.AddText(origin + new Vector2(5), Paper, "Map texture unavailable");
+                    draw.AddText(origin + new Vector2(5), ImGui.GetColorU32(RealtorStyle.Secondary), "Map texture unavailable");
                 DrawPins(draw, layout.Pins, mapOrigin, scale, radius, activePlots, selectedPlot, nearest?.Plot, rental);
             }
             finally { draw.PopClipRect(); }
@@ -144,8 +142,17 @@ internal sealed class DistrictMap(Func<int, bool, DistrictMapLayout?> readLayout
         var font = ImGui.GetFontSize();
         var center = position + new Vector2(font * 0.5f, ImGui.GetTextLineHeight() * 0.52f);
         var draw = ImGui.GetWindowDrawList();
-        if (rental) draw.AddCircleFilled(center, font * 0.31f, Teal);
-        else DrawStar(draw, center, font * 0.42f, Gold);
+        var outline = ImGui.GetColorU32(RealtorStyle.Ink);
+        if (rental)
+        {
+            draw.AddCircleFilled(center, font * 0.38f, outline);
+            draw.AddCircleFilled(center, font * 0.28f, Teal);
+        }
+        else
+        {
+            DrawStar(draw, center, font * 0.54f, outline);
+            DrawStar(draw, center, font * 0.38f, Gold);
+        }
         ImGui.Dummy(new Vector2(font, ImGui.GetTextLineHeight()));
         ImGui.SameLine(0, 2);
         ImGui.TextUnformatted(rental ? "Rental    A  Apartments" : "Auction    A  Apartments");
@@ -159,6 +166,8 @@ internal sealed class DistrictMap(Func<int, bool, DistrictMapLayout?> readLayout
         // All hit targets stay at their real coordinates, including plots displayed as dots at the current zoom.
         Span<PinLayer> layers = stackalloc PinLayer[pins.Length];
         Span<Vector2> reserved = stackalloc Vector2[pins.Length];
+        var ink = ImGui.GetColorU32(RealtorStyle.Ink);
+        var white = ImGui.GetColorU32(RealtorStyle.Panel);
         var count = 0;
         for (var i = 0; i < pins.Length; ++i)
         {
@@ -185,8 +194,8 @@ internal sealed class DistrictMap(Func<int, bool, DistrictMapLayout?> readLayout
             if (overlaps)
             {
                 var position = origin + pin.Uv * scale;
-                draw.AddCircleFilled(position, radius * 0.31f + 1, Paper, 16);
-                draw.AddCircleFilled(position, radius * 0.31f, Ink, 16);
+                draw.AddCircleFilled(position, radius * 0.31f + 1, white, 16);
+                draw.AddCircleFilled(position, radius * 0.31f, ink, 16);
             }
             else
             {
@@ -200,18 +209,23 @@ internal sealed class DistrictMap(Func<int, bool, DistrictMapLayout?> readLayout
             for (var i = 0; i < pins.Length; ++i)
             {
                 if (layers[i] != layer) continue;
-                DrawPin(draw, pins[i], origin, scale, radius, listed.Contains(pins[i].Plot), rental, layer >= PinLayer.Selected);
+                DrawPin(draw, pins[i], origin, scale, radius, listed.Contains(pins[i].Plot), rental, layer >= PinLayer.Selected, ink, white);
             }
         }
     }
 
     private static void DrawPin(ImDrawListPtr draw, DistrictMapPin pin, Vector2 origin, float scale, float radius,
-        bool listed, bool rental, bool emphasized)
+        bool listed, bool rental, bool emphasized, uint ink, uint white)
     {
         var p = origin + pin.Uv * scale;
-        var fill = listed ? (rental ? Teal : Gold) : Ink;
-        var text = listed ? Ink : Paper;
-        draw.AddCircleFilled(p, radius + (emphasized ? 3 : 1.2f), emphasized ? 0xFFFFFFFF : 0xDF151515, 24);
+        var fill = listed ? (rental ? Teal : Gold) : ink;
+        var text = listed ? ink : white;
+        if (emphasized)
+        {
+            draw.AddCircleFilled(p, radius + 4, ink, 24);
+            draw.AddCircleFilled(p, radius + 2.6f, white, 24);
+        }
+        draw.AddCircleFilled(p, radius + 1.2f, listed ? ink : white, 24);
         draw.AddCircleFilled(p, radius, fill, 24);
         var label = Labels[pin.Plot];
         var textSize = ImGui.CalcTextSize(label);
@@ -219,7 +233,7 @@ internal sealed class DistrictMap(Func<int, bool, DistrictMapLayout?> readLayout
         if (listed && !rental)
         {
             var star = p + new Vector2(radius * 0.83f, -radius * 0.8f);
-            DrawStar(draw, star, radius * 0.77f, Ink);
+            DrawStar(draw, star, radius * 0.77f, ink);
             DrawStar(draw, star, radius * 0.57f, Gold);
         }
     }

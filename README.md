@@ -53,7 +53,7 @@ Use a Windows .NET 10 SDK and the API 15 Dalamud development assemblies. Run fro
 
 The offline option uses an already-populated NuGet cache. On a fresh machine, omit `-Offline` to restore packages. The script runs the core tests, builds Release, validates the manifest and package contents, and writes `artifacts/AsheRealtor-<version>.zip`. The entry assembly is `src/AsheRealtor/bin/Release/AsheRealtor.dll`. For a live test, add that DLL to Dalamud's Dev Plugin Locations and load Ashe's Realtor from the developer plugins list.
 
-For a release, pass the version you built to `.\scripts\New-Repository.ps1`, for example `.\scripts\New-Repository.ps1 -Version 0.3.0.0`. The script generates `repo.json` from the manifest inside the matching ZIP and prints the ZIP's SHA-256. Upload that same ZIP to the corresponding `v<version>` GitHub release and verify the asset digest before publishing the generated feed to `main`.
+For a release, pass the version you built to `.\scripts\New-Repository.ps1`, for example `.\scripts\New-Repository.ps1 -Version 0.3.1.0`. The script generates `repo.json` from the manifest inside the matching ZIP and prints the ZIP's SHA-256. Upload that same ZIP to the corresponding `v<version>` GitHub release and verify the asset digest before publishing the generated feed to `main`.
 
 ## First in-game checks
 

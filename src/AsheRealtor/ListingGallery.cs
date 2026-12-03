@@ -7,7 +7,7 @@ namespace AsheRealtor;
 internal sealed class ListingGallery(Func<string, ImTextureID?> getTexture)
 {
     private const string Viewer = "Example housing photos###realtor-photo-viewer";
-    private const uint White = 0xFFF9F8F6, Backdrop = 0xFF231E1C, Overlay = 0xE32A211B;
+    private static uint BadgeBorder => ImGui.GetColorU32(Vector4.Lerp(RealtorStyle.Secondary, RealtorStyle.Border, .30f));
     private int active;
 
     public void Draw(PropertyListing listing)
@@ -81,10 +81,10 @@ internal sealed class ListingGallery(Func<string, ImTextureID?> getTexture)
             var corner = ImGui.GetCursorScreenPos();
             ImGui.Dummy(size);
             var draw = ImGui.GetWindowDrawList();
-            draw.AddRectFilled(corner, corner + size, 0xFF38322D, size.Y / 2);
-            draw.AddRect(corner, corner + size, 0xFF5A4C40, size.Y / 2);
+            draw.AddRectFilled(corner, corner + size, ImGui.GetColorU32(RealtorStyle.Selected), size.Y / 2);
+            draw.AddRect(corner, corner + size, BadgeBorder, size.Y / 2);
             if (iconSpace > 0) DrawFeatureIcon(draw, corner + pad, font, feature.Kind);
-            draw.AddText(corner + pad + new Vector2(iconSpace, 0), White, feature.Label);
+            draw.AddText(corner + pad + new Vector2(iconSpace, 0), ImGui.GetColorU32(RealtorStyle.Ink), feature.Label);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(feature.Detail);
             used += size.X;
         }
@@ -92,7 +92,7 @@ internal sealed class ListingGallery(Func<string, ImTextureID?> getTexture)
 
     private static void DrawFeatureIcon(ImDrawListPtr draw, Vector2 origin, float size, ListingFeatureKind kind)
     {
-        const uint accent = 0xFF82BDFF;
+        var accent = ImGui.GetColorU32(RealtorStyle.Accent);
         var stroke = MathF.Max(1, size * 0.085f);
         Vector2 Point(float x, float y) => origin + new Vector2(x, y) * size;
         void Line(float x, float y, float endX, float endY) => draw.AddLine(Point(x, y), Point(endX, endY), accent, stroke);
@@ -158,11 +158,11 @@ internal sealed class ListingGallery(Func<string, ImTextureID?> getTexture)
     {
         var draw = ImGui.GetWindowDrawList();
         var rounding = ImGui.GetFontSize() * 0.32f;
-        draw.AddRectFilled(corner, corner + size, Backdrop, rounding);
+        draw.AddRectFilled(corner, corner + size, ImGui.GetColorU32(RealtorStyle.Surface), rounding);
         if (getTexture(photo.TexturePath) is not { } texture)
         {
             draw.PushClipRect(corner, corner + size, true);
-            draw.AddText(corner + new Vector2(8, size.Y * 0.5f), White, "Photo unavailable");
+            draw.AddText(corner + new Vector2(8, size.Y * 0.5f), ImGui.GetColorU32(RealtorStyle.Secondary), "Photo unavailable");
             draw.PopClipRect();
             return;
         }
@@ -192,12 +192,15 @@ internal sealed class ListingGallery(Func<string, ImTextureID?> getTexture)
         var inset = new Vector2(font * 0.4f);
         var position = bottomRight ? corner + tile - size - inset : corner + inset;
         position = Vector2.Max(corner, position);
+        var hovered = ImGui.IsMouseHoveringRect(position, position + size);
         var draw = ImGui.GetWindowDrawList();
         draw.PushClipRect(corner, corner + tile, true);
-        draw.AddRectFilled(position, position + size, Overlay, font * 0.3f);
-        draw.AddText(position + pad, White, text);
+        var background = bottomRight && hovered ? RealtorStyle.Selected : RealtorStyle.Panel;
+        draw.AddRectFilled(position, position + size, ImGui.GetColorU32(background), font * 0.3f);
+        draw.AddRect(position, position + size, BadgeBorder, font * 0.3f);
+        draw.AddText(position + pad, ImGui.GetColorU32(bottomRight ? RealtorStyle.Accent : RealtorStyle.Ink), text);
         draw.PopClipRect();
-        return ImGui.IsMouseHoveringRect(position, position + size);
+        return hovered;
     }
 
     private static (Vector2 Offset, Vector2 Size) Tile(int i, int count, float w, float h, float gap, bool compact)
