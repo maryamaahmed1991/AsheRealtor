@@ -3,8 +3,8 @@
     "Author": "Ashe",
     "Name": "Ashe's Realtor",
     "InternalName": "AsheRealtor",
-    "AssemblyVersion": "0.2.0.0",
-    "Description": "Browse dummy FC estate auctions and rental listings on neighborhood maps, try a local auction, and prepare an FC estate handover draft.",
+    "AssemblyVersion": "0.3.0.0",
+    "Description": "Explore FC estate auctions and rentals with neighborhood maps, photo galleries, feature details and timed local demo bids. Prepare your own FC handover draft.",
     "ApplicableVersion": "any",
     "Tags": [
       "housing",
@@ -19,7 +19,7 @@
     "Punchline": "Going once, going twice… going home!",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/maryamaahmed1991/AsheRealtor",
-    "DownloadLinkInstall": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.2.0.0/AsheRealtor-0.2.0.0.zip",
-    "DownloadLinkUpdate": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.2.0.0/AsheRealtor-0.2.0.0.zip"
+    "DownloadLinkInstall": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.3.0.0/AsheRealtor-0.3.0.0.zip",
+    "DownloadLinkUpdate": "https://github.com/maryamaahmed1991/AsheRealtor/releases/download/v0.3.0.0/AsheRealtor-0.3.0.0.zip"
   }
 ]
