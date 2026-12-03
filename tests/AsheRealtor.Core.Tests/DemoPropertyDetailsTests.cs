@@ -33,6 +33,23 @@ public sealed class DemoPropertyDetailsTests
         Assert.Contains("4 registered", note.Detail);
     }
 
+    [Fact]
+    public void OwnerDescriptionsGalleryCaptionsAndFeaturesDoNotIdentifyAnEstateAddress()
+    {
+        foreach (var owner in DemoCatalogue.Listings.OfType<OwnerListing>())
+        {
+            var details = DemoPropertyDetails.For(owner);
+            var districtImage = DemoPropertyDetails.DistrictPhoto(owner.TerritoryId);
+            Assert.NotNull(districtImage);
+            Assert.Contains(districtImage, details.Photos);
+            var text = string.Join(" ", new[] { owner.Title, owner.Summary }
+                .Concat(details.Photos.Select(photo => photo.Caption))
+                .Concat(details.Features.Select(feature => $"{feature.Label} {feature.Detail}")));
+            Assert.DoesNotMatch(@"(?i)\b(?:ward|plot|subdivision|main division)\b|\b[wp]\s*\d+\b", text);
+            Assert.DoesNotContain(owner.SellerPseudonym, text, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     [Theory]
     [InlineData("demo-tideglass", "Large FC estate", "FC leadership")]
     [InlineData("demo-pearl-diver", "Small FC estate", "FC leadership")]

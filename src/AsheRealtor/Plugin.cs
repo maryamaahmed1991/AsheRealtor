@@ -20,6 +20,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly RealtorWindow window;
     private readonly IFontHandle priceFont;
     private readonly IFontHandle headingFont;
+    private readonly HttpClient paissaHttp;
+    private readonly PaissaLotteryService lotteryService;
 
     public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IFramework framework,
         IClientState client, IPlayerState player, ICondition conditions, IPluginLog log,
@@ -30,22 +32,34 @@ public sealed class Plugin : IDalamudPlugin
         this.client = client;
         var reader = new EstateReader(framework, client, player, conditions);
         var config = pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-        var worlds = data.GetExcelSheet<World>().Where(world => world.IsPublic)
-            .Select(world => world.Name.ExtractText()).Concat(DemoCatalogue.Worlds)
-            .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        var worldIds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var world in data.GetExcelSheet<World>().Where(world => world.IsPublic))
+        {
+            var name = world.Name.ExtractText();
+            if (!string.IsNullOrWhiteSpace(name)) worldIds.TryAdd(name, checked((int)world.RowId));
+        }
+        var worlds = worldIds.Keys.Concat(DemoCatalogue.Worlds)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var atlas = pluginInterface.UiBuilder.FontAtlas;
         priceFont = atlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 30) { Bold = true });
         headingFont = atlas.NewGameFontHandle(new GameFontStyle(GameFontFamily.Axis, 21) { Bold = true });
+        paissaHttp = new HttpClient(new SocketsHttpHandler
+        {
+            UseCookies = false,
+            AllowAutoRedirect = false,
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        });
+        lotteryService = new PaissaLotteryService(paissaHttp);
         ImTextureID? GameTexture(string path) => textures.GetFromGame(path).GetWrapOrDefault()?.Handle;
         window = new RealtorWindow(() => framework.RunOnFrameworkThread(reader.Read), config,
             pluginInterface.SavePluginConfig, log, new DistrictMap(data, textures), worlds,
             territoryId => LocalityPictures.TexturePath(territoryId) is { } path ? GameTexture(path) : null,
-            GameTexture, DrawHeading);
+            GameTexture, DrawHeading, lotteryService, worldIds);
         windows.AddWindow(window);
         commands.AddHandler(Command, new CommandInfo((_, _) => Open())
         {
-            HelpMessage = "Browse housing listings and prepare an FC estate listing draft.",
+            HelpMessage = "Browse FC estate listings and housing lotteries, or prepare a handover draft.",
         });
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.OpenMainUi += Open;
@@ -69,6 +83,9 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenMainUi -= Open;
         commands.RemoveHandler(Command);
         windows.RemoveAllWindows();
+        window.OnClose();
+        lotteryService.Dispose();
+        paissaHttp.Dispose();
         headingFont.Dispose();
         priceFont.Dispose();
     }

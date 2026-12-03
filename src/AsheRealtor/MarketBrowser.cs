@@ -8,30 +8,16 @@ namespace AsheRealtor;
 
 internal sealed class MarketBrowser
 {
-    private static readonly int[] Districts = [339, 340, 341, 641, 979];
-    private static readonly string[] DistrictNames = Districts.Select(DemoCatalogue.DistrictName).ToArray();
-    private static readonly string[] Wards = ["All wards", .. Enumerable.Range(1, 30).Select(i => $"Ward {i}")];
-    private static readonly string[] Divisions = ["Main division", "Subdivision"];
-    private static readonly string[] SortNames = ["Featured", "Price: low to high", "Price: high to low"];
-    private static readonly PropertyKind[] PropertyKinds = Enum.GetValues<PropertyKind>();
     private readonly ListingMode mode;
     private readonly DistrictMap map;
-    private readonly IReadOnlyList<string> worlds;
+    private readonly MarketFilters filters;
     private readonly Func<int, ImTextureID?>? districtPicture;
-    private readonly HashSet<PropertyKind> kinds = [];
     private readonly HashSet<int> markedPlots = [];
     private readonly ListingAuctions? auctions;
     private readonly ListingDetails listingPage;
     private int auctionRevision;
     private float? returnToScroll;
     private bool openDetailAtTop;
-    private string world = DemoCatalogue.DefaultWorld;
-    private string search = string.Empty;
-    private string worldSearch = string.Empty;
-    private int district;
-    private int ward;
-    private int division;
-    private int sort;
     private bool dirty = true;
     private bool compactList;
     private bool scrollToTop;
@@ -40,15 +26,15 @@ internal sealed class MarketBrowser
     private PropertyListing? selected;
     private IReadOnlyList<PropertyListing> matches = [];
 
-    public MarketBrowser(ListingMode mode, DistrictMap map, IReadOnlyList<string> worlds, Func<int, ImTextureID?>? districtPicture,
-        Func<string, ImTextureID?>? galleryTexture, Action<string, bool>? heading)
+    public MarketBrowser(ListingMode mode, DistrictMap map, MarketFilters filters, Func<int, ImTextureID?>? districtPicture,
+        Func<string, ImTextureID?>? galleryTexture, Action<string, bool>? heading, Func<string>? alias = null)
     {
         this.mode = mode;
         this.map = map;
-        this.worlds = worlds;
+        this.filters = filters;
         this.districtPicture = districtPicture;
         auctions = mode == ListingMode.Buy ? new ListingAuctions() : null;
-        listingPage = new ListingDetails(new ListingGallery(path => galleryTexture?.Invoke(path)), auctions, heading);
+        listingPage = new ListingDetails(new ListingGallery(path => galleryTexture?.Invoke(path)), auctions, heading, alias);
     }
 
     private static float Px(float value) => value * ImGuiHelpers.GlobalScale;
@@ -79,12 +65,11 @@ internal sealed class MarketBrowser
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Fictional listings on Cactuar, Balmung and Odin.");
             var width = ImGui.GetContentRegionAvail().X;
-            DrawLocations(width);
-            DrawSearchAndTypes(width);
+            if (filters.Draw(width)) FilterChanged();
             RefreshResults();
             ImGui.Separator();
             ImGui.Spacing();
-            var compact = width < Px(790);
+            var compact = mode == ListingMode.Rent && width < Px(790);
             if (compact)
             {
                 if (Choice("Map", !compactList)) compactList = false;
@@ -92,7 +77,9 @@ internal sealed class MarketBrowser
                 if (Choice("List", compactList)) compactList = true;
             }
             var height = Math.Max(ImGui.GetContentRegionAvail().Y - Px(2), Px(270));
-            if (compact)
+            if (mode == ListingMode.Buy)
+                DrawResults(new Vector2(0, height));
+            else if (compact)
             {
                 if (compactList) DrawResults(new Vector2(0, height));
                 else DrawMap(new Vector2(width, height), true);
@@ -107,89 +94,6 @@ internal sealed class MarketBrowser
         finally { ImGui.PopID(); }
     }
 
-    private void DrawLocations(float width)
-    {
-        var gap = ImGui.GetStyle().ItemSpacing.X;
-        var oneLine = width >= Px(620);
-        var pair = MathF.Floor((width - gap) * .48f);
-        var unit = (width - gap * 3) / 4;
-        ImGui.BeginGroup();
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("World");
-        ImGui.SetNextItemWidth(oneLine ? unit : pair);
-        if (ImGui.BeginCombo("##World", world.Length == 0 ? "All worlds" : world))
-        {
-            if (ImGui.IsWindowAppearing()) worldSearch = string.Empty;
-            ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##worldSearch", "Find a world", ref worldSearch, 64);
-            if (ImGui.Selectable("All worlds", world.Length == 0)) SetWorld(string.Empty);
-            foreach (var candidate in worlds)
-                if (candidate.Contains(worldSearch, StringComparison.OrdinalIgnoreCase) && ImGui.Selectable(candidate, candidate == world))
-                    SetWorld(candidate);
-            ImGui.EndCombo();
-        }
-        ImGui.EndGroup();
-        ImGui.SameLine();
-        LocationCombo("District", DistrictNames, ref district, oneLine ? unit * 1.18f : width - pair - gap);
-        if (oneLine) ImGui.SameLine();
-        LocationCombo("Ward", Wards, ref ward, oneLine ? unit * .78f : pair);
-        ImGui.SameLine();
-        LocationCombo("Division", Divisions, ref division, oneLine ? unit * 1.04f : width - pair - gap);
-    }
-
-    private void LocationCombo(string label, string[] options, ref int index, float width)
-    {
-        ImGui.BeginGroup();
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(label);
-        ImGui.SetNextItemWidth(width);
-        if (ImGui.Combo($"##{label}", ref index, options, options.Length)) FilterChanged();
-        ImGui.EndGroup();
-    }
-
-    private void SetWorld(string value)
-    {
-        if (world == value) return;
-        world = value;
-        FilterChanged();
-    }
-
-    private void DrawSearchAndTypes(float width)
-    {
-        ImGui.Spacing();
-        var wide = width >= Px(780);
-        ImGui.SetNextItemWidth(wide ? Math.Min(width * .35f, Px(335)) : -1);
-        if (ImGui.InputTextWithHint("##listingSearch", "Search listings or addresses", ref search, 100))
-            FilterChanged();
-        if (wide) ImGui.SameLine();
-        if (Choice("All types", kinds.Count == 0))
-        {
-            kinds.Clear();
-            FilterChanged();
-        }
-        foreach (var kind in PropertyKinds)
-        {
-            var label = kind == PropertyKind.Apartment ? "Apartments" : kind.ToString();
-            var nextWidth = ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2;
-            if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + nextWidth <=
-                ImGui.GetCursorScreenPos().X + width)
-                ImGui.SameLine();
-            if (!Choice(label, kinds.Contains(kind))) continue;
-            if (!kinds.Add(kind)) kinds.Remove(kind);
-            if (kinds.Count == PropertyKinds.Length) kinds.Clear();
-            FilterChanged();
-        }
-    }
-
-    private static bool Choice(string label, bool selected)
-    {
-        ImGui.PushStyleColor(ImGuiCol.Button, selected ? Selected : Panel);
-        ImGui.PushStyleColor(ImGuiCol.Border, selected ? Accent : Border);
-        ImGui.PushStyleColor(ImGuiCol.Text, selected ? Accent : Ink);
-        try { return ImGui.Button(label); }
-        finally { ImGui.PopStyleColor(3); }
-    }
-
     private void FilterChanged()
     {
         dirty = true;
@@ -202,21 +106,22 @@ internal sealed class MarketBrowser
     {
         if (!dirty) return;
         dirty = false;
-        matches = DemoCatalogue.Search(new CatalogueFilter(mode, world, Districts[district], kinds,
-            search, (ListingSort)sort, division == 1, ward == 0 ? null : ward),
+        matches = DemoCatalogue.Search(filters.Query(mode),
             auctions is null ? null : row => auctions.Summary(row.Id).PriceGil);
-        selected = DemoCatalogue.ResolveSelection(matches, selected?.Id);
+        selected = mode == ListingMode.Buy ? matches.FirstOrDefault(row => row.Id == selected?.Id)
+            : DemoCatalogue.ResolveSelection(matches, selected?.Id);
+        if (mode == ListingMode.Buy) return;
         markedPlots.Clear();
-        foreach (var row in matches)
-            if (auctions is null || auctions.Summary(row.Id).IsOpen) markedPlots.Add(row.Plot ?? DistrictMap.Apartment);
+        foreach (var row in matches.OfType<RentalListing>())
+            markedPlots.Add(row.Plot ?? DistrictMap.Apartment);
     }
 
     private void DrawMap(Vector2 size, bool compact)
     {
         if (ImGui.BeginChild("##MapPanel", size, true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
         {
-            var selectedPin = focusedPlot ?? (selected == null ? null : (int?)(selected.Plot ?? DistrictMap.Apartment));
-            var clicked = map.Draw(Districts[district], division == 1, markedPlots, selectedPin, mode == ListingMode.Rent);
+            var selectedPin = focusedPlot ?? (selected is RentalListing rental ? (int?)(rental.Plot ?? DistrictMap.Apartment) : null);
+            var clicked = map.Draw(filters.TerritoryId, filters.Subdivision, markedPlots, selectedPin, MapListingType.Rental);
             if (clicked.HasValue)
             {
                 focusedPlot = clicked.Value;
@@ -247,10 +152,11 @@ internal sealed class MarketBrowser
 
     private void DrawDistrictPicture()
     {
-        if (districtPicture?.Invoke(Districts[district]) is not { } texture) return;
+        if (districtPicture?.Invoke(filters.TerritoryId) is not { } texture) return;
         var width = ImGui.GetContentRegionAvail().X;
         if (width < Px(80)) return;
-        var height = Math.Clamp(width * .30f, Px(64), Px(138));
+        var height = mode == ListingMode.Buy ? Math.Clamp(width * .25f, Px(80), Px(180)) :
+            Math.Clamp(width * .30f, Px(64), Px(138));
         var size = new Vector2(width, height);
         var start = ImGui.GetCursorScreenPos();
         ImGui.Dummy(size);
@@ -264,7 +170,7 @@ internal sealed class MarketBrowser
         var captionBackground = new Vector4(Ink.X, Ink.Y, Ink.Z, .88f);
         draw.AddRectFilled(start + new Vector2(0, height - band), start + size, ImGui.GetColorU32(captionBackground));
         draw.AddText(start + new Vector2(Px(8), height - band + Px(4)), ImGui.GetColorU32(OnPrimary),
-            $"{DistrictNames[district]} · District view");
+            $"{filters.DistrictName} · District view");
     }
 
     private void DrawCards()
@@ -273,8 +179,7 @@ internal sealed class MarketBrowser
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(count == 1 ? "1 listing" : $"{count} listings");
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(Math.Min(Px(160), ImGui.GetContentRegionAvail().X));
-        if (ImGui.Combo("##Sort listings", ref sort, SortNames, SortNames.Length))
+        if (filters.DrawSort())
         {
             dirty = true;
             RefreshResults();
@@ -289,10 +194,8 @@ internal sealed class MarketBrowser
         {
             ImGui.Spacing();
             var emptyMessage = "No dummy listings match this search.";
-            if (world.Length > 0 && !DemoCatalogue.Worlds.Contains(world))
-                emptyMessage = $"There are no dummy listings on {world}. Try Cactuar, Balmung or Odin.";
-            else if (mode == ListingMode.Buy && kinds.Count == 1 && kinds.Contains(PropertyKind.Apartment))
-                emptyMessage = "Apartment listings are available under Rent.";
+            if (filters.World.Length > 0 && !DemoCatalogue.Worlds.Contains(filters.World))
+                emptyMessage = $"There are no dummy listings on {filters.World}. Try Cactuar, Balmung or Odin.";
             ImGui.TextWrapped(emptyMessage);
             if (ImGui.Button("Reset filters")) ResetFilters();
             return;
@@ -302,29 +205,38 @@ internal sealed class MarketBrowser
         ImGui.PushStyleColor(ImGuiCol.Header, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.HeaderActive, Vector4.Zero);
+        var grid = mode == ListingMode.Buy && ImGui.GetContentRegionAvail().X >= Px(690)
+            && ImGui.BeginTable("##OwnerListingGrid", 2, ImGuiTableFlags.SizingStretchSame | ImGuiTableFlags.NoSavedSettings);
         try
         {
             foreach (var row in matches)
             {
-                if (!AtFocusedPlot(row) || !DrawCard(row)) continue;
+                if (!AtFocusedPlot(row)) continue;
+                if (grid) ImGui.TableNextColumn();
+                if (!DrawCard(row)) continue;
                 selected = row;
                 detail = row;
                 returnToScroll = ImGui.GetScrollY();
                 openDetailAtTop = true;
             }
         }
-        finally { ImGui.PopStyleColor(3); }
+        finally
+        {
+            if (grid) ImGui.EndTable();
+            ImGui.PopStyleColor(3);
+        }
     }
 
     private bool AtFocusedPlot(PropertyListing item) =>
-        !focusedPlot.HasValue || (item.Plot ?? DistrictMap.Apartment) == focusedPlot.Value;
+        !focusedPlot.HasValue || item is RentalListing rental && (rental.Plot ?? DistrictMap.Apartment) == focusedPlot.Value;
 
     private bool DrawCard(PropertyListing row)
     {
         var line = ImGui.GetTextLineHeightWithSpacing();
         var pad = Px(10);
         var width = Math.Max(1, ImGui.GetContentRegionAvail().X);
-        var size = new Vector2(width, pad * 2 + line * 3);
+        var owner = row.Mode == ListingMode.Buy;
+        var size = new Vector2(width, pad * 2 + line * (owner ? 4 : 3));
         var p = ImGui.GetCursorScreenPos();
         var clicked = ImGui.Selectable($"##listing-{row.Id}", row == selected, ImGuiSelectableFlags.None, size);
         var draw = ImGui.GetWindowDrawList();
@@ -338,20 +250,24 @@ internal sealed class MarketBrowser
         if (isSelected)
             draw.AddRectFilled(p + new Vector2(0, Px(5)), p + new Vector2(Px(3), size.Y - Px(5)), ImGui.GetColorU32(Accent));
         var start = p + new Vector2(pad, pad);
-        var plot = row.Plot is { } number ? $"Plot {number}" : $"Apt. {row.ApartmentNumber}";
-        var address = $"{row.Kind} · {row.World} · Ward {row.Ward}, {plot}";
         draw.PushClipRect(p + new Vector2(pad, 0), p + size - new Vector2(pad, 0), true);
-        var price = row.PriceLabel;
-        if (auctions is not null)
+        if (owner && auctions is not null)
         {
             var summary = auctions.Summary(row.Id);
-            price = $"{summary.PriceGil:N0} gil · {ListingDetails.PriceCaption(summary)}";
+            draw.AddText(start, ImGui.GetColorU32(Ink), row.Title);
+            draw.AddText(start + new Vector2(0, line), ImGui.GetColorU32(Accent), $"{summary.PriceGil:N0} gil · {ListingDetails.PriceCaption(summary)}");
+            draw.AddText(start + new Vector2(0, line * 2), ImGui.GetColorU32(Secondary), $"{row.Kind} · {row.World} · {row.District}");
+            draw.AddText(start + new Vector2(0, line * 3), ImGui.GetColorU32(Secondary), $"Seller · {row.SellerPseudonym}");
         }
-        draw.AddText(start, ImGui.GetColorU32(Accent), price);
-        draw.AddText(start + new Vector2(0, line), ImGui.GetColorU32(Ink), row.Title);
-        draw.AddText(start + new Vector2(0, line * 2), ImGui.GetColorU32(Secondary), address);
+        else if (row is RentalListing rental)
+        {
+            var plot = rental.Plot is { } number ? $"Plot {number}" : $"Apt. {rental.ApartmentNumber}";
+            draw.AddText(start, ImGui.GetColorU32(Accent), row.PriceLabel);
+            draw.AddText(start + new Vector2(0, line), ImGui.GetColorU32(Ink), row.Title);
+            draw.AddText(start + new Vector2(0, line * 2), ImGui.GetColorU32(Secondary), $"{row.Kind} · {row.World} · Ward {rental.Ward}, {plot}");
+        }
         draw.PopClipRect();
-        if (hovered) ImGui.SetTooltip(row.Address);
+        if (hovered && row is RentalListing) ImGui.SetTooltip(row.Address);
         return clicked;
     }
 
@@ -359,8 +275,12 @@ internal sealed class MarketBrowser
     {
         ImGui.Spacing();
         var back = ImGui.Button("Back to listings");
-        ImGui.SameLine();
-        var showOnMap = ImGui.Button("Show on map");
+        var showOnMap = false;
+        if (row is RentalListing)
+        {
+            ImGui.SameLine();
+            showOnMap = ImGui.Button("Show on map");
+        }
         if (back || showOnMap)
         {
             compactList = back;
@@ -386,10 +306,7 @@ internal sealed class MarketBrowser
 
     private void ResetFilters()
     {
-        world = DemoCatalogue.DefaultWorld;
-        district = ward = division = sort = 0;
-        kinds.Clear();
-        search = string.Empty;
+        filters.Reset();
         FilterChanged();
     }
 }

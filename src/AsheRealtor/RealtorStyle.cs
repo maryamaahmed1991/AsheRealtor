@@ -109,6 +109,15 @@ internal readonly struct RealtorStyle : IDisposable
         return true;
     }
 
+    internal static bool Choice(string label, bool selected)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Button, selected ? Selected : Panel);
+        ImGui.PushStyleColor(ImGuiCol.Border, selected ? Accent : Border);
+        ImGui.PushStyleColor(ImGuiCol.Text, selected ? Accent : Ink);
+        try { return ImGui.Button(label); }
+        finally { ImGui.PopStyleColor(3); }
+    }
+
     internal static bool PrimaryButton(string label, Vector2 size = default)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, OnPrimary);

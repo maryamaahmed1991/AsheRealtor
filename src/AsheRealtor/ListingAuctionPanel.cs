@@ -7,12 +7,11 @@ using static AsheRealtor.RealtorStyle;
 
 namespace AsheRealtor;
 
-internal sealed class ListingAuctionPanel
+internal sealed class ListingAuctionPanel(Func<string>? alias = null)
 {
     private const int HistoryPage = 6;
     private string? activeId;
     private string amount = string.Empty;
-    private ulong bidder = ListingAuctions.Rowan;
     private int visibleBids = HistoryPage;
     private string feedback = string.Empty;
 
@@ -29,16 +28,13 @@ internal sealed class ListingAuctionPanel
         if (sale.ClosedAt.HasValue)
         {
             if (sale.SelectedBid is { } selected)
-                ImGui.TextWrapped($"{ListingAuctions.BidderName(selected.BidderId)} · {selected.Amount:N0} gil");
+                ImGui.TextWrapped($"{BidderName(selected.BidderId)} · {selected.Amount:N0} gil");
             else
                 ImGui.TextWrapped($"Closed {sale.ClosedAt.Value.ToLocalTime():MMM d, HH:mm:ss}");
             return false;
         }
 
-        ImGui.TextUnformatted("Demo bidder");
-        if (ImGui.RadioButton("Rowan", bidder == ListingAuctions.Rowan)) bidder = ListingAuctions.Rowan;
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Wren", bidder == ListingAuctions.Wren)) bidder = ListingAuctions.Wren;
+        ImGui.TextWrapped($"Bidding as {BidderName(ListingAuctions.LocalBidder)}");
         ImGui.TextUnformatted("Your bid (gil)");
         ImGui.SetNextItemWidth(-1);
         if (ImGui.InputTextWithHint("##listingBidAmount", "Whole gil", ref amount, 32))
@@ -77,7 +73,7 @@ internal sealed class ListingAuctionPanel
                 var timestamp = bid.PlacedAt.ToLocalTime().ToString("MMM d, HH:mm:ss", CultureInfo.CurrentCulture);
                 ImGui.TableNextRow();
                 ImGui.TableSetColumnIndex(0);
-                ImGui.TextWrapped(ListingAuctions.BidderName(bid.BidderId));
+                ImGui.TextWrapped(BidderName(bid.BidderId));
                 if (!wide) ImGui.TextWrapped(timestamp);
                 ImGui.TableSetColumnIndex(1);
                 ImGui.TextWrapped(bid.Amount.ToString("N0", CultureInfo.CurrentCulture));
@@ -99,7 +95,7 @@ internal sealed class ListingAuctionPanel
         var sale = auctions.GetAuction(id);
         try
         {
-            if (buyNow) auctions.BuyNow(id, bidder);
+            if (buyNow) auctions.BuyNow(id, ListingAuctions.LocalBidder);
             else
             {
                 if (!long.TryParse(amount.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var gil) || gil <= 0)
@@ -112,7 +108,7 @@ internal sealed class ListingAuctionPanel
                     feedback = error;
                     return false;
                 }
-                auctions.PlaceBid(id, bidder, gil);
+                auctions.PlaceBid(id, ListingAuctions.LocalBidder, gil);
                 amount = SuggestedBid(auctions.GetAuction(id));
             }
             feedback = buyNow ? string.Empty : "Bid accepted.";
@@ -124,6 +120,8 @@ internal sealed class ListingAuctionPanel
             return false;
         }
     }
+
+    private string BidderName(ulong id) => ListingAuctions.BidderName(id, alias?.Invoke());
 
     private static string SuggestedBid(Auction sale)
     {

@@ -2,39 +2,39 @@ namespace AsheRealtor.Core;
 
 public static partial class DemoCatalogue
 {
-    // Fictional offers on real world, ward and plot layouts. Featured order is editorial and stable.
+    // Owner offers identify only a world, district and size. Rentals have visitable sample addresses.
     private static PropertyListing[] CreateListings() =>
     [
         Buy("tideglass", "Tideglass Hall", "Guests can watch a company concert from the open floor or head upstairs for a view of the stage. The furnished garden doubles as a gathering spot between shows. Downstairs, the company workshop runs four submersibles.",
-            339, 8, 5, PropertyKind.Large, 68_000_000, 85_000_000),
+            "Harbor Wisp", 339, PropertyKind.Large, 68_000_000, 85_000_000),
         Buy("pearl-diver", "Pearl Diver Cottage", "A map table anchors the main room of this small Mist cottage. There's space for the crew to plan a voyage together, and a tucked-away reading nook for quieter evenings.",
-            339, 8, 19, PropertyKind.Small, 7_500_000, 10_000_000),
+            "Silver Thimble", 339, PropertyKind.Small, 7_500_000, 10_000_000),
         Buy("blue-lantern", "Blue Lantern House", "A blue-painted FC house fitted for weekly company dinners. The listing is for the FC master handover.",
-            339, 8, 1, PropertyKind.Medium, 24_000_000),
+            "Juniper Quill", 339, PropertyKind.Medium, 24_000_000),
         Buy("gull-and-ink", "Gull & Ink", "A small FC hall with a scribe's counter and a private meeting table.",
-            339, 12, 10, PropertyKind.Small, 6_800_000),
+            "Velvet Kite", 339, PropertyKind.Small, 6_800_000),
         Buy("oarhouse", "The Oarhouse", "A nautical FC gathering hall with a long mess table and a gallery of fishing trophies.",
-            339, 9, 44, PropertyKind.Medium, 23_000_000, 32_000_000),
-        Buy("willow-bell", "Willow Bell Hall", "The Willow Bell FC meets in a timber hall around a central hearth.",
-            340, 4, 6, PropertyKind.Large, 62_000_000),
+            "Moss Lantern", 339, PropertyKind.Medium, 23_000_000, 32_000_000),
+        Buy("willow-bell", "Willow Bell Hall", "A timber hall built around a central hearth, with benches for fireside meetings.",
+            "Copper Comet", 340, PropertyKind.Large, 62_000_000),
         Buy("fernlight", "Fernlight Cottage", "A small FC estate with an indoor conservatory and a quiet corner for two.",
-            340, 15, 39, PropertyKind.Small, 8_800_000, 12_000_000),
+            "Winter Finch", 340, PropertyKind.Small, 8_800_000, 12_000_000),
         Buy("copper-compass", "Copper Compass", "A caravan-themed FC hall with an audience chamber and a company map room.",
-            341, 5, 12, PropertyKind.Medium, 21_000_000, 29_000_000),
+            "Indigo Thread", 341, PropertyKind.Medium, 21_000_000, 29_000_000),
         Buy("sunworn", "Sunworn Gallery", "An FC looking for a new master for its stone hall and two exhibition floors.",
-            341, 11, 43, PropertyKind.Large, 57_000_000),
+            "Amber Sail", 341, PropertyKind.Large, 57_000_000),
         Buy("indigo-court", "Indigo Court", "A festival FC's gathering place with a lantern court and an indoor performance floor.",
-            641, 6, 16, PropertyKind.Large, 73_000_000, 94_000_000),
+            "Azure Acorn", 641, PropertyKind.Large, 73_000_000, 94_000_000),
         Buy("paper-crane", "Paper Crane House", "A Shirogane FC hall furnished for tea service and small company gatherings.",
-            641, 14, 38, PropertyKind.Medium, 26_000_000),
+            "Dappled Fern", 641, PropertyKind.Medium, 26_000_000),
         Buy("northlight", "Northlight Lodge", "A company lodge with a fireplace, a long dining table and a display of expedition maps.",
-            979, 7, 8, PropertyKind.Medium, 22_800_000, 31_000_000),
+            "Violet Dusk", 979, PropertyKind.Medium, 22_800_000, 31_000_000),
         Buy("waxwing", "Waxwing House", "A small Ishgardian FC hall with a compact library and a warming hearth.",
-            979, 14, 34, PropertyKind.Small, 6_600_000),
+            "Lunar Clover", 979, PropertyKind.Small, 6_600_000),
         Buy("tall-mast", "Tall Mast House", "An FC venue with a captain's table and a gallery for company events.",
-            339, 3, 29, PropertyKind.Medium, 22_000_000, world: "Balmung"),
+            "Silent Ember", 339, PropertyKind.Medium, 22_000_000, world: "Balmung"),
         Buy("foxglove", "Foxglove Hall", "A woodland FC hall arranged for communal dinners and storytelling.",
-            340, 10, 58, PropertyKind.Large, 56_000_000, world: "Odin"),
+            "Opal Bloom", 340, PropertyKind.Large, 56_000_000, world: "Odin"),
 
         Rent("mariner-studio", "Mariner's Portrait Studio", "Reserve the furnished photo studio for an agreed session during the access period.",
             339, 8, 12, PropertyKind.Small, 80_000, 7),
@@ -68,18 +68,16 @@ public static partial class DemoCatalogue
             340, 9, 21, PropertyKind.Medium, 225_000, 14, "Odin"),
     ];
 
-    private static PropertyListing Buy(string slug, string title, string summary, int territoryId, int ward, int plot,
+    private static OwnerListing Buy(string slug, string title, string summary, string sellerPseudonym, int territoryId,
         PropertyKind kind, long openingBid, long? buyNowGil = null, string world = DefaultWorld) =>
-        new($"demo-{slug}", title, summary, ListingMode.Buy, kind, world, territoryId, ward, plot > 30, plot, null,
-            openingBid, BuyNowGil: buyNowGil);
+        new($"demo-{slug}", title, summary, sellerPseudonym, kind, world, territoryId, openingBid, buyNowGil);
 
-    private static PropertyListing Rent(string slug, string title, string summary, int territoryId, int ward, int plot,
+    private static RentalListing Rent(string slug, string title, string summary, int territoryId, int ward, int plot,
         PropertyKind kind, long totalGil, int days, string world = DefaultWorld) =>
-        new($"demo-{slug}", title, summary, ListingMode.Rent, kind, world, territoryId, ward, plot > 30, plot, null,
-            totalGil, RentalDays: days);
+        new($"demo-{slug}", title, summary, kind, world, territoryId, ward, plot > 30, plot, null, totalGil, days);
 
-    private static PropertyListing Apartment(string slug, string title, string summary, int territoryId, int ward,
+    private static RentalListing Apartment(string slug, string title, string summary, int territoryId, int ward,
         bool subdivision, int apartmentNumber, long totalGil, int days, string world = DefaultWorld) =>
-        new($"demo-{slug}", title, summary, ListingMode.Rent, PropertyKind.Apartment, world, territoryId, ward,
-            subdivision, null, apartmentNumber, totalGil, RentalDays: days);
+        new($"demo-{slug}", title, summary, PropertyKind.Apartment, world, territoryId, ward,
+            subdivision, null, apartmentNumber, totalGil, days);
 }

@@ -30,6 +30,8 @@ public readonly record struct AuctionListingSummary(AuctionListingState State, l
 public sealed class ListingAuctions
 {
     public const ulong Rowan = 2, Wren = 3;
+    // A session-local participant, independent of game character and account IDs.
+    public const ulong LocalBidder = 8;
     private readonly TimeProvider clock;
     private readonly Dictionary<string, Auction> sales = new(StringComparer.Ordinal);
     private DateTimeOffset now;
@@ -98,10 +100,10 @@ public sealed class ListingAuctions
         Revision++;
     }
 
-    public static string BidderName(ulong id) => id switch
+    public static string BidderName(ulong id, string? localPseudonym = null) => id switch
     {
         Rowan => "Rowan", Wren => "Wren", 4 => "Iris Vale", 5 => "Kestrel Reed",
-        6 => "Aster Finch", 7 => "Mira Sol", _ => "Unknown bidder",
+        6 => "Aster Finch", 7 => "Mira Sol", LocalBidder => localPseudonym ?? "Local bidder", _ => "Unknown bidder",
     };
 
     private static Auction Seed(PropertyListing listing, int index, DateTimeOffset start)

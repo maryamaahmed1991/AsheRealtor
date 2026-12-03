@@ -14,6 +14,12 @@ internal sealed class RealtorWindow : Window
     private readonly IPluginLog log;
     private readonly Lazy<MarketBrowser> buy;
     private readonly MarketBrowser rent;
+    private readonly LotteryMarket lottery;
+    private readonly Action<string, bool>? heading;
+    private string? activePseudonym;
+    private string pseudonymInput = string.Empty;
+    private string pseudonymMessage = string.Empty;
+    private bool showLottery;
     private Configuration config;
     private AuctionPreview preview = new();
     private EstateSnapshot? observation;
@@ -28,15 +34,21 @@ internal sealed class RealtorWindow : Window
 
     public RealtorWindow(Func<Task<EstateSnapshot>> read, Configuration config, Action<Configuration> save, IPluginLog log,
         DistrictMap map, IReadOnlyList<string> worlds, Func<int, ImTextureID?>? districtPicture = null,
-        Func<string, ImTextureID?>? galleryTexture = null, Action<string, bool>? heading = null)
+        Func<string, ImTextureID?>? galleryTexture = null, Action<string, bool>? heading = null,
+        PaissaLotteryService? lotteryService = null, IReadOnlyDictionary<string, int>? worldIds = null)
         : base("Ashe's Realtor###AsheRealtorMarket")
     {
         this.read = read;
         this.config = config;
         this.save = save;
         this.log = log;
-        buy = new(() => new MarketBrowser(ListingMode.Buy, map, worlds, districtPicture, galleryTexture, heading));
-        rent = new MarketBrowser(ListingMode.Rent, map, worlds, districtPicture, galleryTexture, heading);
+        this.heading = heading;
+        if (MarketPseudonym.TryRead(config.Pseudonym, out var storedName))
+            activePseudonym = storedName;
+        var ownerFilters = new MarketFilters(worlds, owner: true);
+        buy = new(() => new MarketBrowser(ListingMode.Buy, map, ownerFilters, districtPicture, galleryTexture, heading, () => activePseudonym!));
+        rent = new MarketBrowser(ListingMode.Rent, map, new MarketFilters(worlds), districtPicture, galleryTexture, heading);
+        lottery = new LotteryMarket(map, worlds, ownerFilters, worldIds, lotteryService, heading);
         Size = new Vector2(1040, 690);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints
@@ -48,6 +60,7 @@ internal sealed class RealtorWindow : Window
 
     public void InvalidateSession() => Interlocked.Increment(ref session);
     public override void OnOpen() => InvalidateSession();
+    public override void OnClose() => lottery.Deactivate();
 
     // The native window frame is drawn between these hooks. Keep layout variables
     // inside Draw so Dalamud can independently manage its per-window opacity.
@@ -57,6 +70,11 @@ internal sealed class RealtorWindow : Window
     public override void Draw()
     {
         using var style = RealtorStyle.PushLayout();
+        if (activePseudonym is null)
+        {
+            DrawPseudonymSetup();
+            return;
+        }
         var currentSession = Volatile.Read(ref session);
         if (displayedSession != currentSession)
         {
@@ -69,11 +87,20 @@ internal sealed class RealtorWindow : Window
         FinishCheck();
         if (!ImGui.BeginTabBar("##RealtorTabs"))
             return;
-        if (RealtorStyle.BeginTab("Buy"))
+        var buying = RealtorStyle.BeginTab("Buy");
+        if (buying)
         {
-            buy.Value.Draw();
+            if (RealtorStyle.Choice("For Sale by Owner", !showLottery)) showLottery = false;
+            var secondWidth = ImGui.CalcTextSize("Housing Lottery").X + 2 * ImGui.GetStyle().FramePadding.X;
+            if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + secondWidth <=
+                ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X)
+                ImGui.SameLine();
+            if (RealtorStyle.Choice("Housing Lottery", showLottery)) showLottery = true;
+            if (showLottery) lottery.Draw();
+            else buy.Value.Draw();
             ImGui.EndTabItem();
         }
+        if (!buying || !showLottery) lottery.Deactivate();
         if (RealtorStyle.BeginTab("Rent"))
         {
             rent.Draw();
@@ -85,6 +112,40 @@ internal sealed class RealtorWindow : Window
             ImGui.EndTabItem();
         }
         ImGui.EndTabBar();
+    }
+
+    private void DrawPseudonymSetup()
+    {
+        ImGui.Spacing();
+        if (heading is null) ImGui.TextUnformatted("Choose your pseudonym");
+        else heading("Choose your pseudonym", true);
+        ImGui.TextWrapped("This is the name you'll use on listings and bids. Pick a fresh name if you want to keep your character and FC private.");
+        ImGui.Spacing();
+        ImGui.TextUnformatted("Pseudonym");
+        ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 24));
+        if (ImGui.InputTextWithHint("##pseudonym", "Your marketplace name", ref pseudonymInput, 256))
+            pseudonymMessage = string.Empty;
+        if (RealtorStyle.PrimaryButton("Save pseudonym"))
+        {
+            if (!MarketPseudonym.TryRead(pseudonymInput, out var name))
+                pseudonymMessage = MarketPseudonym.Guidance;
+            else
+            {
+                var updated = config with { Pseudonym = name };
+                try
+                {
+                    save(updated);
+                    config = updated;
+                    activePseudonym = name;
+                }
+                catch (Exception e)
+                {
+                    log.Warning(e, "Could not save the marketplace pseudonym.");
+                    pseudonymMessage = "Couldn't save your pseudonym on this client. Please try again.";
+                }
+            }
+        }
+        if (pseudonymMessage.Length > 0) ImGui.TextWrapped(pseudonymMessage);
     }
 
     private void DrawSell()
@@ -114,6 +175,8 @@ internal sealed class RealtorWindow : Window
     private void DrawDraft()
     {
         ImGui.Spacing();
+        ImGui.TextWrapped($"Listing as {activePseudonym}");
+        ImGui.TextUnformatted("Private estate verification");
         ImGui.TextWrapped(observation?.FreeCompany?.ToString() ?? "FC estate");
         if (checkedAt.Length > 0)
             ImGui.TextDisabled($"Last checked {checkedAt}");
@@ -194,7 +257,7 @@ internal sealed class RealtorWindow : Window
                 return;
             }
             // Keep the previous draft in memory if saving the replacement fails.
-            var updated = new Configuration { Version = config.Version, Drafts = new(config.Drafts) { [key] = check.Prices } };
+            var updated = config with { Drafts = new(config.Drafts) { [key] = check.Prices } };
             save(updated);
             config = updated;
             message = "Draft saved on this client.";

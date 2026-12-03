@@ -6,9 +6,9 @@ using static AsheRealtor.RealtorStyle;
 
 namespace AsheRealtor;
 
-internal sealed class ListingDetails(ListingGallery gallery, ListingAuctions? auctions, Action<string, bool>? heading)
+internal sealed class ListingDetails(ListingGallery gallery, ListingAuctions? auctions, Action<string, bool>? heading, Func<string>? alias = null)
 {
-    private readonly ListingAuctionPanel auctionPanel = new();
+    private readonly ListingAuctionPanel auctionPanel = new(alias);
     private static float Px(float value) => value * ImGuiHelpers.GlobalScale;
 
     public void Draw(PropertyListing listing)
@@ -71,7 +71,12 @@ internal sealed class ListingDetails(ListingGallery gallery, ListingAuctions? au
         ImGui.TextColored(Accent, summary is { } sale ? PriceCaption(sale) : "Rental price");
         Heading($"{summary?.PriceGil ?? listing.PriceGil:N0} gil", price: true);
         Heading(listing.Title);
-        ImGui.TextWrapped(listing.Address);
+        if (listing.Mode == ListingMode.Buy)
+        {
+            ImGui.TextWrapped($"{listing.World} · {listing.District}");
+            ImGui.TextWrapped($"Seller · {listing.SellerPseudonym}");
+        }
+        else ImGui.TextWrapped(listing.Address);
         ImGui.Spacing();
         gallery.DrawFeatures(listing);
     }

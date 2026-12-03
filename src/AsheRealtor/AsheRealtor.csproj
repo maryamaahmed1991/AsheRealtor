@@ -1,11 +1,11 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.3.1.0</Version>
+    <Version>0.4.0.0</Version>
     <IconUrl>https://raw.githubusercontent.com/maryamaahmed1991/AsheRealtor/v0.1.0.1/icon.png</IconUrl>
     <Author>Ashe</Author>
     <Name>Ashe's Realtor</Name>
     <Punchline>Going once, going twice… going home!</Punchline>
-    <Description>Explore FC estate auctions and rentals with neighborhood maps, photo galleries, feature details and timed local demo bids. Prepare your own FC handover draft.</Description>
+    <Description>Find FC-eligible housing lottery plots reported by PaissaDB. Browse sample owner auctions and rentals, explore district maps, and prepare a local FC handover draft.</Description>
     <Tags>housing;estate</Tags>
     <!-- The SDK's net10.0-windows target defaults to 7.0. Supplying the moniker
          directly also supports build agents without Windows SDK registry access. -->
