@@ -1,0 +1,50 @@
+using Dalamud.Game.Command;
+using Dalamud.Interface.Windowing;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
+
+namespace AsheRealtor;
+
+public sealed class Plugin : IDalamudPlugin
+{
+    private const string Command = "/asherealtor";
+    private readonly IDalamudPluginInterface pluginInterface;
+    private readonly ICommandManager commands;
+    private readonly IClientState client;
+    private readonly WindowSystem windows = new("AsheRealtor");
+    private readonly RealtorWindow window;
+
+    public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commands, IFramework framework,
+        IClientState client, IPlayerState player, ICondition conditions, IPluginLog log)
+    {
+        this.pluginInterface = pluginInterface;
+        this.commands = commands;
+        this.client = client;
+        var reader = new EstateReader(framework, client, player, conditions);
+        var config = pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        window = new RealtorWindow(() => framework.RunOnFrameworkThread(reader.Read), config,
+            pluginInterface.SavePluginConfig, log);
+        windows.AddWindow(window);
+        commands.AddHandler(Command, new CommandInfo((_, _) => Open())
+        {
+            HelpMessage = "Open your FC estate listing draft and local auction preview.",
+        });
+        pluginInterface.UiBuilder.Draw += windows.Draw;
+        pluginInterface.UiBuilder.OpenMainUi += Open;
+        client.Logout += OnLogout;
+        client.Login += window.InvalidateSession;
+    }
+
+    private void Open() => window.IsOpen = true;
+    private void OnLogout(int type, int code) => window.InvalidateSession();
+
+    public void Dispose()
+    {
+        client.Login -= window.InvalidateSession;
+        client.Logout -= OnLogout;
+        pluginInterface.UiBuilder.Draw -= windows.Draw;
+        pluginInterface.UiBuilder.OpenMainUi -= Open;
+        commands.RemoveHandler(Command);
+        windows.RemoveAllWindows();
+    }
+}

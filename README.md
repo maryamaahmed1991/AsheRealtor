@@ -1,2 +1,55 @@
-# AsheRealtor
-A Dalamud plugin for Free Company estate handover listings in Final Fantasy XIV.
+# Ashe's Realtor
+
+A Dalamud plugin for Free Company estate handovers in Final Fantasy XIV. The FC keeps its estate when its master changes. Ashe's Realtor helps players find the FC, agree on a gil price, and track the handover.
+
+## Install in Dalamud
+
+1. Enter `/xlsettings` in FFXIV, open **Experimental**, and find **Custom Plugin Repositories**.
+2. Paste the address below into an empty row. Click **+**, ensure the row is enabled, and choose **Save and Close**.
+
+   ```text
+   https://raw.githubusercontent.com/maryamaahmed1991/AsheRealtor/main/repo.json
+   ```
+
+3. Enter `/xlplugins`, search for **Ashe's Realtor**, and click **Install**. Open the plugin with `/asherealtor`.
+
+## V1 scope
+
+| Player | Intended workflow |
+| --- | --- |
+| Seller | Check the FC estate address and the current character's master status in game. Review the public address, opening bid, optional Buy Now price, and closing time before listing. |
+| Buyer | Browse open FC listings by home world, district, ward and plot. Place a higher bid or take the listed Buy Now price. See which bid was accepted. |
+| Both | See the selected buyer, confirm that the buyer has joined the FC, and track when the buyer can receive the master rank. Complete the leadership transfer in game and record the outcome. |
+
+The membership clock starts when the winning character joins the FC. An existing member may already have qualifying tenure. The proposed tracker shows the earliest eligible time, records the source of the join date, and handles a departure and rejoin as a new membership period. Auction close, eligibility, payment, and completed handover are separate events. Square Enix requires at least 30 days of FC membership for the incoming master. Its housing policy also lists acquiring a plot with the intent to resell as prohibited. [Patch 6.1 notes](https://na.finalfantasyxiv.com/lodestone/topics/detail/c73cd284013587066d8f9e697fab1db9f007372c) · [Prohibited activities](https://support.na.square-enix.com/faqarticle.php?id=5382&kid=68216)
+
+## Current development build
+
+Open `/asherealtor`. **FC listing draft** reads the character's FC estate slot on demand. For the master check, open the game's Free Company window on the Members tab and show the page containing the current character. The reader compares the FC profile and roster with the logged-in character's identity on their home world. The status line explains missing evidence.
+
+**Save local draft** repeats the check before saving prices. Each draft belongs to one character, FC and plot in that instance's `AsheRealtor` Dalamud configuration. The saved prices reload when the character checks the same estate again. The check is a local observation. A public marketplace needs its own way to establish trust in a seller.
+
+**Auction preview** runs a rehearsal with two fictional bidders. Use the draft prices, or try the example prices of 100 and 500 gil with an empty draft. Place bids, use Buy Now, or jump to the closing time to see the result. All bids stay in the rehearsal session.
+
+Public discovery, bids from other clients and membership tracking are upcoming work. Shared auctions need one authority to order competing actions, enforce the deadline, and prevent two buyers winning. Before choosing hosting, validate the live ownership signals and design seller corroboration, bidder identity, retry handling, and handover confirmation. PaissaHouse covers crowdsourced plot availability. This plugin uses the installed Dalamud libraries directly and has no PaissaHouse dependency. [PaissaHouse](https://github.com/zhudotexe/FFXIV_PaissaHouse)
+
+## Build and test
+
+Use a Windows .NET 10 SDK and the API 15 Dalamud development assemblies. Run from the repository root.
+
+```powershell
+.\scripts\Build.ps1 -Offline
+```
+
+The offline option uses an already-populated NuGet cache. On a fresh machine, omit `-Offline` to restore packages. The script runs the core tests, builds Release, validates the manifest and package contents, and writes `artifacts/AsheRealtor-0.1.0.0.zip`. The entry assembly is `src/AsheRealtor/bin/Release/AsheRealtor.dll`. For a live test, add that DLL to Dalamud's Dev Plugin Locations and load Ashe's Realtor from the developer plugins list.
+
+For a release, run `.\scripts\New-Repository.ps1 -Version 0.1.0.0` with the version you built. The script generates `repo.json` from the manifest inside the matching ZIP and prints the ZIP's SHA-256. Upload that same ZIP to the corresponding `v<version>` GitHub release and verify the asset digest before publishing the generated feed to `main`.
+
+## First in-game checks
+
+1. As the FC master on your home world, open the Members tab and run `/asherealtor`. Compare world, district, ward and plot with the in-game FC Estate panel. Enter prices, save a draft, then close and reopen the Realtor window and confirm the saved values.
+2. On an ordinary member of the same FC, check the same address. The master check should identify another master and disable saving. A personal estate alone should never produce an FC draft.
+3. Close Members, examine a different FC profile, or visit another world. Check again. Missing evidence should disable saving and explain which screen or world to return to. Switch characters and verify that the previous character's prices cannot be saved under the new identity.
+4. In Auction preview, have Rowan place the opening bid, then have Wren enter the same bid and a higher one. Jump to the deadline and check the winner. Reset and try Buy Now, then reset and close an empty auction.
+
+If an estate check differs from the game, record the in-game screen, the displayed Realtor status and which address field differs. Character identifiers and configuration files are unnecessary for this check.

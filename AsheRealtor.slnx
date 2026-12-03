@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AsheRealtor/AsheRealtor.csproj" />
+    <Project Path="src/AsheRealtor.Core/AsheRealtor.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AsheRealtor.Core.Tests/AsheRealtor.Core.Tests.csproj" />
+  </Folder>
+</Solution>

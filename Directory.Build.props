@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Keep local checkout paths out of assembly debug information, including embedded symbols. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+  </PropertyGroup>
+</Project>
