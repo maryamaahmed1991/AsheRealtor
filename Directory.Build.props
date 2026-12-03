@@ -1,6 +1,8 @@
 <Project>
   <PropertyGroup>
-    <!-- Keep local checkout paths out of assembly debug information, including embedded symbols. -->
+    <!-- Apply the same normalized roots to PDB documents and SourceLink's source map. -->
+    <DeterministicSourcePaths>true</DeterministicSourcePaths>
+    <!-- Cover a source export that has no Git metadata. -->
     <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
   </PropertyGroup>
 </Project>
